@@ -1,0 +1,72 @@
+{
+  "name": "readme-film",
+  "version": "0.1.0",
+  "description": "Turn any app or CLI into a 15-second studio README demo in one command.",
+  "type": "module",
+  "license": "MIT",
+  "author": "wei",
+  "bin": {
+    "readme-film": "./bin/readme-film.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "bin",
+    "dist",
+    "skills",
+    "action.yml",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/averycraftlab/readme-film.git"
+  },
+  "homepage": "https://github.com/averycraftlab/readme-film#readme",
+  "bugs": {
+    "url": "https://github.com/averycraftlab/readme-film/issues"
+  },
+  "keywords": [
+    "readme",
+    "gif",
+    "demo",
+    "screenshot",
+    "playwright",
+    "cli",
+    "mp4",
+    "documentation",
+    "agent-skill",
+    "github"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/cli.ts",
+    "test": "npm run build && vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "record:examples": "node bin/readme-film.js record examples/web/index.html --script examples/web/readme-film.yaml --out docs/assets --basename demo --theme aurora && node bin/readme-film.js terminal --script examples/cli/readme-film.yaml --out docs/assets --basename cli-demo --theme obsidian",
+    "prepare": "npm run build"
+  },
+  "dependencies": {
+    "gifenc": "^1.0.3",
+    "playwright": "^1.49.0",
+    "sharp": "^0.33.5",
+    "yaml": "^2.6.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

@@ -1,0 +1,9 @@
+src/
+tests/
+examples/
+docs/
+.github/
+coverage/
+*.ts
+tsconfig.json
+vitest.config.ts

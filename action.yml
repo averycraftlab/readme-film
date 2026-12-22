@@ -1,0 +1,64 @@
+name: readme-film
+description: Regenerate a studio README demo GIF, MP4, and poster from a storyboard.
+author: wei
+branding:
+  icon: film
+  color: purple
+inputs:
+  script:
+    description: Path to readme-film.yaml or readme-film.json
+    required: false
+    default: readme-film.yaml
+  target:
+    description: URL or HTML file to record when no storyboard URL is set
+    required: false
+    default: ""
+  out:
+    description: Output directory for demo.gif, demo.mp4, and poster.png
+    required: false
+    default: docs/assets
+  theme:
+    description: midnight, aurora, paper, or obsidian
+    required: false
+    default: aurora
+  format:
+    description: gif, mp4, or both
+    required: false
+    default: both
+runs:
+  using: composite
+  steps:
+    - name: Setup Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: "20"
+    - name: Install ffmpeg
+      shell: bash
+      run: |
+        if ! command -v ffmpeg >/dev/null 2>&1; then
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+        fi
+    - name: Install readme-film
+      shell: bash
+      run: npm install --no-save readme-film playwright
+    - name: Install Chromium
+      shell: bash
+      run: npx playwright install --with-deps chromium
+    - name: Record README demo
+      shell: bash
+      run: |
+        args=(--script "${{ inputs.script }}" --out "${{ inputs.out }}" --theme "${{ inputs.theme }}" --format "${{ inputs.format }}")
+        if [ -n "${{ inputs.target }}" ]; then
+          npx readme-film record "${{ inputs.target }}" "${args[@]}"
+        else
+          npx readme-film "${args[@]}"
+        fi
+    - name: Verify assets
+      shell: bash
+      run: |
+        test -s "${{ inputs.out }}/demo.gif"
+        test -s "${{ inputs.out }}/poster.png"
+        if [ "${{ inputs.format }}" != "gif" ]; then
+          test -s "${{ inputs.out }}/demo.mp4"
+        fi

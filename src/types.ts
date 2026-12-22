@@ -1,0 +1,158 @@
+export type ThemeName = "midnight" | "aurora" | "paper" | "obsidian";
+export type OutputFormat = "gif" | "mp4" | "both";
+export type CaptionPosition = "top" | "bottom";
+export type StoryboardKind = "browser" | "terminal";
+export type PresetName = "hero-15s" | "cli-quick" | "mobile-showcase";
+
+export interface Viewport {
+  width: number;
+  height: number;
+}
+
+export interface CameraState {
+  scale: number;
+  cx: number;
+  cy: number;
+}
+
+export interface CursorState {
+  x: number;
+  y: number;
+  visible: boolean;
+  pressed: boolean;
+}
+
+export interface RippleState {
+  x: number;
+  y: number;
+  progress: number;
+}
+
+export interface CaptionState {
+  text: string;
+  position: CaptionPosition;
+  opacity: number;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export type Step =
+  | { kind: "goto"; url: string }
+  | { kind: "wait"; ms: number }
+  | { kind: "click"; selector: string }
+  | { kind: "type"; selector: string; text: string; delay: number; clear: boolean }
+  | { kind: "hover"; selector: string }
+  | { kind: "scroll"; y: number; selector?: string }
+  | { kind: "zoom"; selector?: string; x?: number; y?: number; scale: number; duration: number }
+  | { kind: "caption"; text: string; position: CaptionPosition; duration?: number }
+  | { kind: "pause"; seconds: number }
+  | { kind: "run"; command: string }
+  | { kind: "hideCaption" };
+
+export interface Storyboard {
+  name?: string;
+  type: StoryboardKind;
+  theme: ThemeName;
+  width: number;
+  fps: number;
+  chrome: boolean;
+  url?: string;
+  viewport?: Viewport;
+  preset?: PresetName;
+  caption?: string;
+  title?: string;
+  steps: Step[];
+  sourcePath?: string;
+}
+
+export interface RecordOptions {
+  target?: string;
+  command?: string;
+  script?: string;
+  theme?: ThemeName;
+  fps?: number;
+  width?: number;
+  format?: OutputFormat;
+  outDir?: string;
+  basename?: string;
+  chrome?: boolean;
+  caption?: string;
+  preset?: PresetName;
+  cwd?: string;
+  quiet?: boolean;
+}
+
+export interface RecordResult {
+  gif?: string;
+  mp4?: string;
+  poster: string;
+  frames: number;
+  durationMs: number;
+  outDir: string;
+}
+
+export interface Theme {
+  name: ThemeName;
+  background: {
+    stops: Array<{ offset: number; color: string }>;
+    glow: string;
+    glow2: string;
+    noise: number;
+  };
+  window: {
+    radius: number;
+    border: string;
+    shadow: string;
+    shadowBlur: number;
+    titleBar: string;
+    titleBarBorder: string;
+    titleText: string;
+    traffic: [string, string, string];
+    contentBg: string;
+  };
+  caption: {
+    bg: string;
+    text: string;
+    border: string;
+  };
+  cursor: {
+    fill: string;
+    stroke: string;
+    ripple: string;
+  };
+  terminal: {
+    bg: string;
+    fg: string;
+    prompt: string;
+    muted: string;
+    titleBar: string;
+  };
+  chromeStyle: "light" | "dark";
+}
+
+export interface Layout {
+  canvasWidth: number;
+  canvasHeight: number;
+  scale: number;
+  padding: number;
+  windowX: number;
+  windowY: number;
+  windowWidth: number;
+  windowHeight: number;
+  titleBarHeight: number;
+  contentX: number;
+  contentY: number;
+  contentWidth: number;
+  contentHeight: number;
+  radius: number;
+}

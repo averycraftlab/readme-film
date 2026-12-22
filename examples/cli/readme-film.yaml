@@ -1,0 +1,14 @@
+name: lumen-cli
+type: terminal
+preset: cli-quick
+theme: obsidian
+title: lumen — zsh
+width: 1080
+fps: 16
+steps:
+  - caption: A CLI demo, framed like a product film
+  - run: node examples/cli/lumen.mjs status
+  - pause: 0.8
+  - run: node examples/cli/lumen.mjs ship
+  - caption: Same export path as the web recorder
+  - pause: 1.1

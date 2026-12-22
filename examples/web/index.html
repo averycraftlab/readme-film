@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lumen — Today</title>
+    <style>
+      :root {
+        --bg: #f4f6fb;
+        --panel: #ffffff;
+        --ink: #12151c;
+        --muted: #667085;
+        --line: #e6eaf2;
+        --accent: #3b6cff;
+        --accent-soft: #eaf0ff;
+        --ok: #12b76a;
+        --shadow: 0 18px 50px rgba(18, 28, 56, 0.08);
+        font-family: Inter, "Noto Sans", system-ui, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+      body { display: grid; grid-template-columns: 228px 1fr; }
+      aside {
+        background: #10131b;
+        color: #eef2ff;
+        padding: 28px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -0.03em; }
+      .mark {
+        width: 28px; height: 28px; border-radius: 9px;
+        background: linear-gradient(135deg, #7dd3fc, #3b6cff 55%, #a78bfa);
+        box-shadow: 0 8px 20px rgba(59, 108, 255, 0.35);
+      }
+      nav { display: grid; gap: 6px; }
+      nav button {
+        appearance: none; border: 0; background: transparent; color: #c5cbe0;
+        text-align: left; padding: 10px 12px; border-radius: 10px; font: inherit; cursor: pointer;
+      }
+      nav button.active, nav button:hover { background: rgba(255,255,255,0.08); color: white; }
+      .side-foot { margin-top: auto; color: #8b93a7; font-size: 12px; line-height: 1.5; }
+      main { padding: 26px 32px 28px; overflow: hidden; }
+      header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px; }
+      h1 { margin: 0; font-size: 30px; letter-spacing: -0.04em; }
+      .sub { margin: 6px 0 0; color: var(--muted); }
+      .stats { display: flex; gap: 10px; }
+      .chip {
+        background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
+        padding: 8px 12px; font-size: 13px; color: var(--muted); box-shadow: var(--shadow);
+      }
+      .composer {
+        display: flex; gap: 10px; background: var(--panel); border: 1px solid var(--line);
+        border-radius: 16px; padding: 8px; box-shadow: var(--shadow); margin-bottom: 14px;
+      }
+      .composer input {
+        flex: 1; border: 0; outline: none; font: inherit; font-size: 15px; padding: 10px 12px; background: transparent;
+      }
+      .composer button, .ghost {
+        border: 0; border-radius: 12px; padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer;
+      }
+      .composer button { background: var(--accent); color: white; }
+      .ghost { background: var(--accent-soft); color: var(--accent); }
+      .list { display: grid; gap: 8px; }
+      .task {
+        display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: center;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px;
+        box-shadow: 0 8px 24px rgba(18, 28, 56, 0.04);
+      }
+      .task.done .title { text-decoration: line-through; color: var(--muted); }
+      .check {
+        width: 22px; height: 22px; border-radius: 50%; border: 1.6px solid #c5cbe0; background: white; cursor: pointer;
+      }
+      .task.done .check { background: var(--ok); border-color: var(--ok); box-shadow: inset 0 0 0 4px white; }
+      .title { font-weight: 600; letter-spacing: -0.02em; }
+      .meta { color: var(--muted); font-size: 12px; margin-top: 3px; }
+      .tag { font-size: 12px; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 5px 9px; }
+      .panel {
+        margin-top: 14px; display: grid; grid-template-columns: 1.3fr 0.7fr; gap: 12px;
+      }
+      .card {
+        background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; box-shadow: var(--shadow);
+      }
+      .card h2 { margin: 0 0 8px; font-size: 16px; letter-spacing: -0.03em; }
+      .bar { height: 8px; background: #eef2f8; border-radius: 99px; overflow: hidden; margin-top: 14px; }
+      .bar > span { display: block; height: 100%; width: 62%; background: linear-gradient(90deg, #3b6cff, #7dd3fc); }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <div class="brand"><span class="mark"></span> Lumen</div>
+      <nav>
+        <button class="active" data-view="today">Today</button>
+        <button data-view="inbox">Inbox</button>
+        <button data-view="shipped">Shipped</button>
+      </nav>
+      <div class="side-foot">A calm workspace for shipping the next README.</div>
+    </aside>
+    <main>
+      <header>
+        <div>
+          <h1>Today</h1>
+          <p class="sub">Three focused moves. Then film the demo.</p>
+        </div>
+        <div class="stats">
+          <div class="chip" id="open-count">3 open</div>
+          <div class="chip">Studio ready</div>
+        </div>
+      </header>
+      <form class="composer" id="composer">
+        <input id="new-task" name="task" placeholder="Add a task and press Enter" autocomplete="off" />
+        <button id="add-task" type="submit">Add task</button>
+      </form>
+      <section class="list" id="task-list">
+        <article class="task" data-task="1">
+          <button class="check" type="button" aria-label="Complete Design the hero"></button>
+          <div>
+            <div class="title">Design the hero frame</div>
+            <div class="meta">Due today · Product</div>
+          </div>
+          <span class="tag">Focus</span>
+        </article>
+        <article class="task" data-task="2">
+          <button class="check" type="button" aria-label="Complete Record the walkthrough"></button>
+          <div>
+            <div class="title">Record the walkthrough</div>
+            <div class="meta">12 min · Demo</div>
+          </div>
+          <span class="tag">Film</span>
+        </article>
+        <article class="task" data-task="3">
+          <button class="check" type="button" aria-label="Complete Ship the README"></button>
+          <div>
+            <div class="title">Ship the README GIF</div>
+            <div class="meta">GitHub · Docs</div>
+          </div>
+          <span class="tag">Ship</span>
+        </article>
+      </section>
+      <section class="panel">
+        <div class="card">
+          <h2>Launch readiness</h2>
+          <p class="sub">Captions, cursor, and compression land in one pass.</p>
+          <div class="bar"><span id="ready-bar"></span></div>
+        </div>
+        <div class="card">
+          <h2>Next export</h2>
+          <p class="sub">GIF under 4 MB, plus MP4 and poster.</p>
+          <button class="ghost" id="preview-export" type="button">Preview export</button>
+        </div>
+      </section>
+    </main>
+    <script>
+      const list = document.getElementById("task-list");
+      const input = document.getElementById("new-task");
+      const count = document.getElementById("open-count");
+      const bar = document.getElementById("ready-bar");
+      const refresh = () => {
+        const open = [...list.querySelectorAll(".task:not(.done)")].length;
+        count.textContent = open + " open";
+        bar.style.width = Math.min(100, 48 + (3 - open) * 16) + "%";
+      };
+      document.getElementById("composer").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        const article = document.createElement("article");
+        article.className = "task";
+        article.innerHTML = '<button class="check" type="button"></button><div><div class="title"></div><div class="meta">Just now · Inbox</div></div><span class="tag">New</span>';
+        article.querySelector(".title").textContent = text;
+        list.prepend(article);
+        input.value = "";
+        refresh();
+      });
+      list.addEventListener("click", (event) => {
+        const button = event.target.closest(".check");
+        if (!button) return;
+        button.parentElement.classList.toggle("done");
+        refresh();
+      });
+      document.getElementById("preview-export").addEventListener("click", () => {
+        document.getElementById("preview-export").textContent = "demo.gif ready";
+      });
+      refresh();
+    </script>
+  </body>
+</html>

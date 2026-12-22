@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.tmp/
+coverage/
+*.log
+.DS_Store
+readme-film-out/
+.readme-film-cache/
+playwright-report/
+test-results/

@@ -1,0 +1,30 @@
+name: lumen-hero
+type: browser
+preset: hero-15s
+theme: aurora
+url: ./index.html
+title: Lumen — Today
+width: 1120
+fps: 16
+steps:
+  - caption: Meet Lumen — a calmer today view
+  - pause: 1.1
+  - click: "#new-task"
+  - type:
+      selector: "#new-task"
+      text: Film the README in one take
+      delay: 38
+  - click: "#add-task"
+  - caption: Capture the click, the type, the payoff
+  - click: "[data-task='1'] .check"
+  - zoom:
+      selector: "#task-list"
+      scale: 1.22
+      duration: 0.7
+  - pause: 0.9
+  - zoom:
+      scale: 1
+      duration: 0.55
+  - click: "#preview-export"
+  - caption: One command. Studio output.
+  - pause: 1.3
