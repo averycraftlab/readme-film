@@ -65,7 +65,7 @@ Keep it tight: 4–8 actions, one idea per caption, no long waits.
 3. **Record**
 
 ```bash
-npx readme-film --script readme-film.yaml --out docs/assets
+npx -y github:averycraftlab/readme-film --script readme-film.yaml --out docs/assets
 ```
 
 Useful flags: `--theme midnight|aurora|paper|obsidian`, `--fps`, `--width`, `--format gif|mp4|both`, `--caption "..."`, `--no-chrome`.

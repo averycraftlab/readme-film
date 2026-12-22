@@ -21,21 +21,24 @@
 自己录 README GIF，通常要花很久：构图、光标、缩放、字幕、压缩。`readme-film` 把这些收成一次成片：macOS 窗口外框、动画光标和点击波纹、动作时平滑推进、字幕胶囊，以及适合 GitHub 的体积。
 
 ```bash
-npx readme-film
+npx -y github:averycraftlab/readme-film
 npx skills add averycraftlab/readme-film
 ```
 
 ## 快速开始
 
+> **安装说明：** `readme-film` 暂未发布到 npm，目前直接 `npx readme-film …` 会 404。请先从 GitHub 运行：`npx -y github:averycraftlab/readme-film …`（命令和参数相同），或克隆仓库后使用 `node bin/readme-film.js`。发布到 npm 后即可直接使用 `npx readme-film`。
+
+
 ```bash
 # 录制网址、本地 HTML，或当前目录的 ./readme-film.yaml
-npx readme-film record http://127.0.0.1:5173
+npx -y github:averycraftlab/readme-film record http://127.0.0.1:5173
 
 # 根据 package.json / 项目结构生成分镜
-npx readme-film init
+npx -y github:averycraftlab/readme-film init
 
 # 录一段 CLI
-npx readme-film terminal --cmd "npm test"
+npx -y github:averycraftlab/readme-film terminal --cmd "npm test"
 ```
 
 默认输出 `demo.gif`、`demo.mp4` 和 `poster.png`。

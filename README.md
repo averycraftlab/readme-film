@@ -21,21 +21,24 @@
 Recording a README GIF by hand means framing, cursor motion, zooms, captions, and compression. `readme-film` does the studio pass for you: macOS window chrome, animated cursor + click ripples, smooth zoom-on-action, caption pills, and GitHub-ready output.
 
 ```bash
-npx readme-film
+npx -y github:averycraftlab/readme-film
 npx skills add averycraftlab/readme-film
 ```
 
 ## Quick start
 
+> **Install note:** `readme-film` is not on the npm registry yet, so `npx readme-film …` will 404 for now. Run it straight from GitHub instead — `npx -y github:averycraftlab/readme-film …` (same commands and flags), or clone the repo and use `node bin/readme-film.js`. Once published, the short `npx readme-film` form works unchanged.
+
+
 ```bash
 # Record a URL, local HTML file, or ./readme-film.yaml
-npx readme-film record http://127.0.0.1:5173
+npx -y github:averycraftlab/readme-film record http://127.0.0.1:5173
 
 # Scaffold a storyboard from package.json / project shape
-npx readme-film init
+npx -y github:averycraftlab/readme-film init
 
 # Film a CLI
-npx readme-film terminal --cmd "npm test"
+npx -y github:averycraftlab/readme-film terminal --cmd "npm test"
 ```
 
 Outputs land as `demo.gif`, `demo.mp4`, and `poster.png`.
