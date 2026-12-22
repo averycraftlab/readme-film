@@ -5,6 +5,10 @@
 ![readme-film 网页演示](docs/assets/demo.gif)
 
 <p align="center">
+  **展示页：** [averycraftlab.github.io/readme-film](https://averycraftlab.github.io/readme-film/) · **搭配使用：** [og-atelier](https://github.com/averycraftlab/og-atelier) —— 一键生成工作室级 Open Graph 卡片与 GitHub 社交预览图 · [Avery Craft Lab](https://github.com/averycraftlab) 出品
+</p>
+
+<p align="center">
   <a href="README.md">English</a>
   ·
   <a href="#快速开始">快速开始</a>

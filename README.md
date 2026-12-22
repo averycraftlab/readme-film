@@ -5,6 +5,10 @@
 ![readme-film web demo](docs/assets/demo.gif)
 
 <p align="center">
+  **Showcase:** [averycraftlab.github.io/readme-film](https://averycraftlab.github.io/readme-film/) · **Pairs with:** [og-atelier](https://github.com/averycraftlab/og-atelier) — studio Open Graph cards & GitHub social previews · Part of [Avery Craft Lab](https://github.com/averycraftlab)
+</p>
+
+<p align="center">
   <a href="README.zh-CN.md">简体中文</a>
   ·
   <a href="#quick-start">Quick start</a>
