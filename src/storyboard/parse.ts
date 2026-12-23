@@ -2,139 +2,164 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import YAML from "yaml";
-import type {
-  CaptionPosition,
-  Step,
-  Storyboard,
-  StoryboardKind,
-  ThemeName,
-} from "../types.js";
-import { FilmError } from "../util.js";
 import { isThemeName } from "../themes.js";
+import type { CaptionPosition, FrameKind, PresetName, Step, Storyboard, ThemeName } from "../types.js";
+import { FilmError } from "../util.js";
 import { applyPreset, defaultThemeFor, isPresetName } from "./presets.js";
 
-function asRecord(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new FilmError(`${label} must be an object`);
+function asNumber(value: unknown, field: string): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) {
+    throw new FilmError(`Storyboard field "${field}" must be a number`);
   }
-  return value as Record<string, unknown>;
+  return num;
 }
 
-function asString(value: unknown, label: string): string {
-  if (typeof value !== "string" || value.trim() === "") {
-    throw new FilmError(`${label} must be a non-empty string`);
-  }
-  return value;
-}
-
-function asNumber(value: unknown, label: string): number {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) {
-    return Number(value);
-  }
-  throw new FilmError(`${label} must be a number`);
-}
-
-function captionPosition(value: unknown): CaptionPosition {
+function asPosition(value: unknown): CaptionPosition {
   return value === "top" ? "top" : "bottom";
 }
 
-function parseStep(raw: unknown, index: number): Step {
-  const label = `steps[${index}]`;
-  if (typeof raw === "string") {
-    throw new FilmError(`${label} must be an object or shorthand mapping, got a string`);
+function parseKeys(value: unknown, index: number): string[] {
+  if (Array.isArray(value)) {
+    const keys = value.map((v) => String(v).trim()).filter(Boolean);
+    if (keys.length === 0) throw new FilmError(`Step ${index + 1}: hotkey needs at least one key`);
+    return keys;
   }
-  const step = asRecord(raw, label);
+  if (typeof value === "string") {
+    const keys = value.split("+").map((v) => v.trim()).filter(Boolean);
+    if (keys.length === 0) throw new FilmError(`Step ${index + 1}: hotkey needs at least one key`);
+    return keys;
+  }
+  throw new FilmError(`Step ${index + 1}: hotkey must be a string like "Meta+K" or string[]`);
+}
 
-  if ("goto" in step) return { kind: "goto", url: asString(step.goto, `${label}.goto`) };
-  if ("wait" in step) {
-    const wait = asNumber(step.wait, `${label}.wait`);
-    return { kind: "wait", ms: wait <= 20 ? wait * 1000 : wait };
+function parseStep(raw: unknown, index: number): Step {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new FilmError(`Step ${index + 1} must be an object`);
   }
-  if ("click" in step) {
-    if (typeof step.click === "string") return { kind: "click", selector: step.click };
-    const click = asRecord(step.click, `${label}.click`);
-    return { kind: "click", selector: asString(click.selector, `${label}.click.selector`) };
+  const obj = raw as Record<string, unknown>;
+
+  if ("goto" in obj) {
+    return { kind: "goto", url: String(obj.goto) };
   }
-  if ("type" in step) {
-    if (typeof step.type === "string") {
-      throw new FilmError(`${label}.type needs a selector; use { selector, text }`);
+  if ("wait" in obj) {
+    const val = asNumber(obj.wait, `steps[${index}].wait`);
+    return { kind: "wait", ms: val < 20 ? Math.round(val * 1000) : Math.round(val) };
+  }
+  if ("pause" in obj) {
+    return { kind: "pause", seconds: asNumber(obj.pause, `steps[${index}].pause`) };
+  }
+  if ("click" in obj) {
+    return { kind: "click", selector: String(obj.click) };
+  }
+  if ("hover" in obj) {
+    return { kind: "hover", selector: String(obj.hover) };
+  }
+  if ("run" in obj) {
+    return { kind: "run", command: String(obj.run) };
+  }
+  if ("hideCaption" in obj || "hide_caption" in obj) {
+    return { kind: "hideCaption" };
+  }
+  if ("hotkey" in obj) {
+    if (typeof obj.hotkey === "string" || Array.isArray(obj.hotkey)) {
+      return { kind: "hotkey", keys: parseKeys(obj.hotkey, index), hold: 0.75 };
     }
-    const typed = asRecord(step.type, `${label}.type`);
+    const cfg = obj.hotkey as Record<string, unknown>;
+    return {
+      kind: "hotkey",
+      keys: parseKeys(cfg.keys, index),
+      hold: cfg.hold === undefined ? 0.75 : asNumber(cfg.hold, `steps[${index}].hotkey.hold`),
+    };
+  }
+  if ("press" in obj) {
+    if (typeof obj.press === "string") {
+      return { kind: "press", key: obj.press, hold: 0.55 };
+    }
+    const cfg = obj.press as Record<string, unknown>;
+    return {
+      kind: "press",
+      key: String(cfg.key ?? ""),
+      hold: cfg.hold === undefined ? 0.55 : asNumber(cfg.hold, `steps[${index}].press.hold`),
+    };
+  }
+  if ("type" in obj) {
+    const cfg = obj.type as Record<string, unknown>;
+    if (!cfg || typeof cfg !== "object") {
+      throw new FilmError(`Step ${index + 1}: "type" must be an object with selector and text`);
+    }
     return {
       kind: "type",
-      selector: asString(typed.selector, `${label}.type.selector`),
-      text: typeof typed.text === "string" ? typed.text : asString(typed.value, `${label}.type.text`),
-      delay: typed.delay === undefined ? 42 : asNumber(typed.delay, `${label}.type.delay`),
-      clear: typed.clear === true,
+      selector: String(cfg.selector ?? ""),
+      text: String(cfg.text ?? ""),
+      delay: cfg.delay === undefined ? 42 : asNumber(cfg.delay, `steps[${index}].type.delay`),
+      clear: cfg.clear === undefined ? true : Boolean(cfg.clear),
     };
   }
-  if ("hover" in step) {
-    if (typeof step.hover === "string") return { kind: "hover", selector: step.hover };
-    const hover = asRecord(step.hover, `${label}.hover`);
-    return { kind: "hover", selector: asString(hover.selector, `${label}.hover.selector`) };
-  }
-  if ("scroll" in step) {
-    if (typeof step.scroll === "number") return { kind: "scroll", y: step.scroll };
-    const scroll = asRecord(step.scroll, `${label}.scroll`);
+  if ("scroll" in obj) {
+    if (typeof obj.scroll === "number") {
+      return { kind: "scroll", y: obj.scroll };
+    }
+    const cfg = obj.scroll as Record<string, unknown>;
     return {
       kind: "scroll",
-      y: scroll.y === undefined ? 240 : asNumber(scroll.y, `${label}.scroll.y`),
-      selector: typeof scroll.selector === "string" ? scroll.selector : undefined,
+      y: asNumber(cfg.y ?? 240, `steps[${index}].scroll.y`),
+      selector: cfg.selector ? String(cfg.selector) : undefined,
     };
   }
-  if ("zoom" in step) {
-    if (typeof step.zoom === "number") {
-      return { kind: "zoom", scale: step.zoom, duration: 0.7 };
+  if ("zoom" in obj) {
+    if (typeof obj.zoom === "number") {
+      return { kind: "zoom", scale: obj.zoom, duration: 0.6 };
     }
-    const zoom = asRecord(step.zoom, `${label}.zoom`);
+    const cfg = obj.zoom as Record<string, unknown>;
     return {
       kind: "zoom",
-      selector: typeof zoom.selector === "string" ? zoom.selector : undefined,
-      x: zoom.x === undefined ? undefined : asNumber(zoom.x, `${label}.zoom.x`),
-      y: zoom.y === undefined ? undefined : asNumber(zoom.y, `${label}.zoom.y`),
-      scale: zoom.scale === undefined ? 1.35 : asNumber(zoom.scale, `${label}.zoom.scale`),
-      duration: zoom.duration === undefined ? 0.7 : asNumber(zoom.duration, `${label}.zoom.duration`),
+      selector: cfg.selector ? String(cfg.selector) : undefined,
+      x: cfg.x === undefined ? undefined : asNumber(cfg.x, `steps[${index}].zoom.x`),
+      y: cfg.y === undefined ? undefined : asNumber(cfg.y, `steps[${index}].zoom.y`),
+      scale: cfg.scale === undefined ? 1.4 : asNumber(cfg.scale, `steps[${index}].zoom.scale`),
+      duration: cfg.duration === undefined ? 0.6 : asNumber(cfg.duration, `steps[${index}].zoom.duration`),
     };
   }
-  if ("caption" in step) {
-    if (typeof step.caption === "string") {
-      return { kind: "caption", text: step.caption, position: "bottom" };
+  if ("caption" in obj) {
+    if (typeof obj.caption === "string") {
+      return { kind: "caption", text: obj.caption, position: "bottom" };
     }
-    if (step.caption === null || step.caption === false) {
-      return { kind: "hideCaption" };
-    }
-    const caption = asRecord(step.caption, `${label}.caption`);
+    const cfg = obj.caption as Record<string, unknown>;
     return {
       kind: "caption",
-      text: asString(caption.text, `${label}.caption.text`),
-      position: captionPosition(caption.position),
-      duration: caption.duration === undefined ? undefined : asNumber(caption.duration, `${label}.caption.duration`),
+      text: String(cfg.text ?? ""),
+      position: asPosition(cfg.position),
+      duration: cfg.duration === undefined ? undefined : asNumber(cfg.duration, `steps[${index}].caption.duration`),
     };
   }
-  if ("pause" in step) return { kind: "pause", seconds: asNumber(step.pause, `${label}.pause`) };
-  if ("run" in step) return { kind: "run", command: asString(step.run, `${label}.run`) };
-  if (step.action === "hideCaption") return { kind: "hideCaption" };
 
-  throw new FilmError(
-    `${label} is missing a known action (goto, wait, click, type, hover, scroll, zoom, caption, pause, run)`,
-  );
+  throw new FilmError(`Step ${index + 1} does not match a known action`);
 }
 
 export function parseStoryboardObject(raw: unknown, sourcePath?: string): Storyboard {
-  const data = Array.isArray(raw) ? { steps: raw } : asRecord(raw, "storyboard");
-  const kind: StoryboardKind = data.type === "terminal" ? "terminal" : "browser";
-  const preset = typeof data.preset === "string" && isPresetName(data.preset) ? data.preset : undefined;
-  if (typeof data.preset === "string" && !preset) {
-    throw new FilmError(`Unknown preset "${data.preset}". Use hero-15s, cli-quick, or mobile-showcase.`);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new FilmError("Storyboard root must be a YAML or JSON object");
   }
-  const themeRaw = typeof data.theme === "string" ? data.theme : defaultThemeFor(kind, preset);
+  const data = raw as Record<string, unknown>;
+  const presetRaw = data.preset === undefined ? undefined : String(data.preset);
+  if (presetRaw !== undefined && !isPresetName(presetRaw)) {
+    throw new FilmError(`Unknown preset "${presetRaw}". Use hero-15s, cli-quick, or mobile-showcase.`);
+  }
+  const preset = presetRaw as PresetName | undefined;
+  const kind = data.type === "terminal" || preset === "cli-quick" ? "terminal" : "browser";
+  const themeRaw = data.theme === undefined ? defaultThemeFor(kind, preset) : String(data.theme);
   if (!isThemeName(themeRaw)) {
-    throw new FilmError(`Unknown theme "${themeRaw}". Use midnight, aurora, paper, or obsidian.`);
+    throw new FilmError(`Unknown theme "${themeRaw}". Use mineral, slate, obsidian, paper, midnight, or aurora.`);
   }
-  const stepsRaw = data.steps;
+  const frameRaw = data.frame === undefined ? undefined : String(data.frame);
+  if (frameRaw !== undefined && frameRaw !== "window" && frameRaw !== "mobile" && frameRaw !== "none") {
+    throw new FilmError(`Unknown frame "${frameRaw}". Use window, mobile, or none.`);
+  }
+
+  const stepsRaw = data.steps as unknown[] | undefined;
   if (stepsRaw !== undefined && !Array.isArray(stepsRaw)) {
-    throw new FilmError("storyboard.steps must be an array");
+    throw new FilmError("Storyboard field \"steps\" must be a list");
   }
   const steps = (stepsRaw ?? []).map((step, index) => parseStep(step, index));
   const viewport =
@@ -151,7 +176,12 @@ export function parseStoryboardObject(raw: unknown, sourcePath?: string): Storyb
     theme: themeRaw as ThemeName,
     width: data.width === undefined ? 1120 : asNumber(data.width, "width"),
     fps: data.fps === undefined ? 16 : asNumber(data.fps, "fps"),
-    chrome: data.chrome === false ? false : true,
+    chrome: data.chrome === false || frameRaw === "none" ? false : true,
+    frame: frameRaw as FrameKind | undefined,
+    keystrokeHud: data.keystrokeHud === false || data.keystroke_hud === false ? false : true,
+    maxMb: data.maxMb === undefined && data.max_mb === undefined
+      ? 5
+      : asNumber(data.maxMb ?? data.max_mb, "maxMb"),
     url: typeof data.url === "string" ? data.url : undefined,
     viewport,
     preset,

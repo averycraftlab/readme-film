@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lumen Mobile</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; width: 100%; height: 100%;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f8f8fa; color: #0f172a; -webkit-font-smoothing: antialiased; overflow: hidden;
+    }
+    .phone { height: 100%; display: flex; flex-direction: column; padding: 58px 20px 30px; gap: 16px; }
+    .header { display: flex; align-items: center; justify-content: space-between; }
+    .title { font-size: 24px; font-weight: 700; letter-spacing: -0.03em; margin: 0; }
+    .sub { font-size: 13px; color: #64748b; margin: 2px 0 0; }
+    .avatar {
+      width: 34px; height: 34px; border-radius: 999px;
+      background: linear-gradient(135deg, #2563eb, #38bdf8); color: #fff;
+      display: grid; place-items: center; font-weight: 700; font-size: 13px;
+    }
+    .seg { display: grid; grid-template-columns: 1fr 1fr; background: #eceef3; padding: 4px; border-radius: 12px; gap: 4px; }
+    .seg-btn { border: 0; background: transparent; padding: 8px 10px; border-radius: 9px; font-size: 13px; font-weight: 600; color: #64748b; cursor: pointer; font-family: inherit; }
+    .seg-btn.active { background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
+    .hero-card { background: #111216; color: #f8fafc; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+    .hero-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #94a3b8; }
+    .pill { background: rgba(16, 185, 129, 0.18); color: #34d399; padding: 3px 9px; border-radius: 999px; font-weight: 600; font-size: 11px; }
+    .big-num { font-size: 32px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+    .card {
+      background: #ffffff; border: 1px solid rgba(15, 23, 42, 0.07); border-radius: 16px;
+      padding: 15px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .card-title { font-size: 14px; font-weight: 600; }
+    .card-sub { font-size: 12px; color: #64748b; margin-top: 2px; }
+    .switch { width: 48px; height: 28px; border-radius: 999px; background: #cbd5e1; border: 0; padding: 3px; cursor: pointer; display: flex; align-items: center; }
+    .switch.on { background: #10b981; justify-content: flex-end; }
+    .knob { width: 22px; height: 22px; border-radius: 999px; background: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
+    .cta { margin-top: auto; width: 100%; border: 0; border-radius: 14px; background: #2563eb; color: #ffffff; font-size: 15px; font-weight: 600; padding: 14px; cursor: pointer; font-family: inherit; }
+    .cta.done { background: #059669; }
+  </style>
+</head>
+<body>
+  <div class="phone">
+    <div class="header">
+      <div><h1 class="title">Releases</h1><p class="sub">Lumen iOS · v0.2.0</p></div>
+      <div class="avatar">AV</div>
+    </div>
+    <div class="seg">
+      <button class="seg-btn active" id="seg-live" type="button">Staging</button>
+      <button class="seg-btn" id="seg-prod" type="button">Production</button>
+    </div>
+    <div class="hero-card">
+      <div class="hero-top"><span id="env-label">Staging · Build 204</span><span class="pill" id="env-pill">Healthy</span></div>
+      <div class="big-num" id="env-metric">99.98%</div>
+      <div style="font-size:12.5px;color:#cbd5e1;" id="env-desc">Crash-free sessions across 14.2k devices</div>
+    </div>
+    <div class="card">
+      <div><div class="card-title">Auto-publish README GIF</div><div class="card-sub">Keep bundle under 5 MB on release</div></div>
+      <button class="switch" id="toggle-auto" role="switch" aria-checked="false"><span class="knob"></span></button>
+    </div>
+    <div class="card">
+      <div><div class="card-title">iPhone 16 Pro frame</div><div class="card-sub">390×844 viewport · Titanium bezel</div></div>
+      <span style="font-size:12px;font-weight:600;color:#2563eb;">Active</span>
+    </div>
+    <button class="cta" id="ship-btn" type="button">Promote to Production</button>
+  </div>
+  <script>
+    const live = document.getElementById("seg-live"), prod = document.getElementById("seg-prod"), sw = document.getElementById("toggle-auto"), cta = document.getElementById("ship-btn");
+    prod.addEventListener("click", () => {
+      live.classList.remove("active"); prod.classList.add("active");
+      document.getElementById("env-label").textContent = "Production · v0.2.0";
+      document.getElementById("env-metric").textContent = "100.0%";
+      document.getElementById("env-desc").textContent = "Zero regressions · Ready for global rollout";
+    });
+    live.addEventListener("click", () => {
+      prod.classList.remove("active"); live.classList.add("active");
+      document.getElementById("env-label").textContent = "Staging · Build 204";
+      document.getElementById("env-metric").textContent = "99.98%";
+    });
+    sw.addEventListener("click", () => { const on = sw.classList.toggle("on"); sw.setAttribute("aria-checked", String(on)); });
+    cta.addEventListener("click", () => { cta.classList.add("done"); cta.textContent = "Promoted · v0.2.0 Live"; document.getElementById("env-pill").textContent = "Shipped"; });
+  </script>
+</body>
+</html>

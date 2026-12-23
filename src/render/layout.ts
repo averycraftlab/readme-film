@@ -1,8 +1,9 @@
-import type { Layout, StoryboardKind, Viewport } from "../types.js";
+import type { FrameKind, Layout, StoryboardKind, Viewport } from "../types.js";
 
 export interface LayoutInput {
   width: number;
   chrome: boolean;
+  frame?: FrameKind;
   kind: StoryboardKind;
   mobile?: boolean;
   viewport?: Viewport;
@@ -11,52 +12,66 @@ export interface LayoutInput {
 
 export function computeLayout(input: LayoutInput): Layout {
   const scale = input.scale ?? 2;
-  const evenWidth = (value: number) => (value % 2 === 0 ? value : value + 1);
-  const canvasWidth = evenWidth(input.width);
-  const mobile = Boolean(input.mobile);
-  const padding = mobile ? Math.round(canvasWidth * 0.12) : Math.round(canvasWidth * 0.055);
-  const windowWidth = canvasWidth - padding * 2;
-  const titleBarHeight = input.chrome ? (mobile ? 28 : 42) : 0;
+  const even = (value: number) => (value % 2 === 0 ? value : value + 1);
+  const mobile = Boolean(input.mobile || input.frame === "mobile");
+  const showChrome = input.frame === "none" ? false : input.chrome;
 
   let contentWidth: number;
   let contentHeight: number;
-  if (input.viewport) {
-    contentWidth = input.viewport.width;
-    contentHeight = input.viewport.height;
-  } else if (mobile) {
-    contentWidth = 390;
-    contentHeight = 780;
-  } else if (input.kind === "terminal") {
-    contentWidth = windowWidth;
-    contentHeight = Math.round(windowWidth * 0.56);
+  let bezel = 0;
+  let titleBarHeight = 0;
+  let padding: number;
+  let canvasWidth = even(input.width);
+
+  if (mobile) {
+    contentWidth = input.viewport?.width ?? 390;
+    contentHeight = input.viewport?.height ?? 844;
+    bezel = 14;
+    titleBarHeight = 0;
+    const minCanvas = contentWidth + bezel * 2 + 120;
+    canvasWidth = even(Math.max(input.width, minCanvas));
+    padding = Math.round(Math.max(44, (canvasWidth - (contentWidth + bezel * 2)) / 2));
   } else {
-    contentWidth = windowWidth;
-    contentHeight = Math.round(windowWidth * 0.7);
+    padding = Math.round(canvasWidth * 0.055);
+    const windowWidth = canvasWidth - padding * 2;
+    titleBarHeight = showChrome ? 40 : 0;
+    if (input.viewport) {
+      contentWidth = input.viewport.width;
+      contentHeight = input.viewport.height;
+    } else if (input.kind === "terminal") {
+      contentWidth = windowWidth;
+      contentHeight = Math.round(windowWidth * 0.56);
+    } else {
+      contentWidth = windowWidth;
+      contentHeight = Math.round(windowWidth * 0.66);
+    }
   }
 
-  const fittedWindowWidth = input.viewport || mobile ? contentWidth : windowWidth;
-  const windowHeight = titleBarHeight + contentHeight;
-  const captionGutter = 46;
-  const even = (value: number) => (value % 2 === 0 ? value : value + 1);
-  const canvasHeight = even(windowHeight + padding * 2 + captionGutter);
-  const windowX = Math.round((canvasWidth - fittedWindowWidth) / 2);
-  const windowY = padding + 8;
+  const windowWidth = contentWidth + bezel * 2;
+  const windowHeight = titleBarHeight + contentHeight + bezel * 2;
+  const captionGutter = 50;
+  const verticalPad = mobile ? 44 : padding;
+  const canvasHeight = even(windowHeight + verticalPad * 2 + captionGutter);
+  const windowX = Math.round((canvasWidth - windowWidth) / 2);
+  const windowY = verticalPad + 4;
 
   return {
     canvasWidth,
     canvasHeight,
     scale,
-    padding,
+    padding: verticalPad,
     windowX,
     windowY,
-    windowWidth: fittedWindowWidth,
+    windowWidth,
     windowHeight,
     titleBarHeight,
-    contentX: windowX,
-    contentY: windowY + titleBarHeight,
+    contentX: windowX + bezel,
+    contentY: windowY + bezel + titleBarHeight,
     contentWidth,
     contentHeight,
-    radius: mobile ? 36 : 14,
+    radius: mobile ? 48 : 14,
+    bezel,
+    mobile,
   };
 }
 

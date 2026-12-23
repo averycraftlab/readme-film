@@ -1,16 +1,17 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { formatDoctorReport, runDoctor } from "./doctor.js";
 import { initStoryboard } from "./init.js";
 import { record } from "./record.js";
 import { findStoryboardFile } from "./storyboard/parse.js";
 import { isPresetName } from "./storyboard/presets.js";
 import { isThemeName } from "./themes.js";
-import type { OutputFormat, PresetName, RecordOptions, ThemeName } from "./types.js";
+import type { FrameKind, OutputFormat, PresetName, RecordOptions, ThemeName } from "./types.js";
 import { FilmError } from "./util.js";
 
 interface Parsed {
-  command: "record" | "terminal" | "init" | "help" | "version";
+  command: "record" | "auto" | "terminal" | "init" | "doctor" | "help" | "version";
   target?: string;
   options: RecordOptions & { force?: boolean };
 }
@@ -18,13 +19,18 @@ interface Parsed {
 const HELP = `readme-film — Turn any app or CLI into a 15-second studio README demo in one command.
 
 Usage
-  readme-film                         Record using ./readme-film.yaml or auto-demo
+  readme-film <url-or-html>           Zero-config magic: auto-storyboard + record + save YAML
+  readme-film auto <url-or-html>      Explicit zero-config mode
+  readme-film                         Record using ./readme-film.yaml
   readme-film record <url-or-html>    Capture a browser walkthrough
   readme-film terminal --cmd "<cmd>"  Capture a studio terminal session
+  readme-film doctor                  Check Node.js, Playwright Chromium, and ffmpeg
   readme-film init                    Scaffold readme-film.yaml
 
 Flags
-  --theme <midnight|aurora|paper|obsidian>
+  --theme <mineral|slate|obsidian|paper|midnight|aurora>
+  --frame <window|mobile|none>        Window bezel (mobile = iPhone 390x844 frame)
+  --max-mb <n>                        Smart GitHub GIF size budget in MB (default 5)
   --fps <n>                           Capture frame rate (default 16)
   --width <px>                        Canvas width (default 1120)
   --format <gif|mp4|both>             Default both
@@ -33,9 +39,10 @@ Flags
   --script <file>                     Storyboard YAML or JSON
   --preset <hero-15s|cli-quick|mobile-showcase>
   --caption "<text>"                  Opening caption pill
-  --no-chrome                         Hide macOS window chrome
+  --no-chrome                         Hide window chrome
+  --no-hud                            Disable keystroke HUD pill
   --cmd "<command>"                   Terminal command
-  --force                             Overwrite storyboard on init
+  --force                             Overwrite storyboard on init/auto
   --quiet                             Less logging
   -h, --help                          Show help
   -v, --version                       Show version
@@ -62,7 +69,14 @@ export function parseArgv(argv: string[]): Parsed {
   let command: Parsed["command"] | undefined;
   let target: string | undefined;
 
-  if (args[0] === "record" || args[0] === "terminal" || args[0] === "init" || args[0] === "help") {
+  if (
+    args[0] === "record" ||
+    args[0] === "auto" ||
+    args[0] === "terminal" ||
+    args[0] === "init" ||
+    args[0] === "doctor" ||
+    args[0] === "help"
+  ) {
     command = args.shift() as Parsed["command"];
   }
 
@@ -74,6 +88,18 @@ export function parseArgv(argv: string[]): Parsed {
       const value = takeValue(args, i, arg);
       if (!isThemeName(value)) throw new FilmError(`Unknown theme "${value}"`);
       options.theme = value as ThemeName;
+      i += 1;
+    } else if (arg === "--frame") {
+      const value = takeValue(args, i, arg);
+      if (value !== "window" && value !== "mobile" && value !== "none") {
+        throw new FilmError(`Unknown frame "${value}". Use window, mobile, or none.`);
+      }
+      options.frame = value as FrameKind;
+      i += 1;
+    } else if (arg === "--max-mb") {
+      const value = Number(takeValue(args, i, arg));
+      if (!Number.isFinite(value) || value <= 0) throw new FilmError("--max-mb must be a positive number");
+      options.maxMb = value;
       i += 1;
     } else if (arg === "--fps") {
       options.fps = Number(takeValue(args, i, arg));
@@ -105,35 +131,35 @@ export function parseArgv(argv: string[]): Parsed {
     } else if (arg === "--caption") {
       options.caption = takeValue(args, i, arg);
       i += 1;
-    } else if (arg === "--cmd" || arg === "--command") {
+    } else if (arg === "--cmd") {
       options.command = takeValue(args, i, arg);
       i += 1;
     } else if (arg === "--no-chrome") {
       options.chrome = false;
+    } else if (arg === "--no-hud") {
+      options.keystrokeHud = false;
     } else if (arg === "--force") {
       options.force = true;
-    } else if (arg === "--quiet") {
+    } else if (arg === "--quiet" || arg === "-q") {
       options.quiet = true;
-    } else if (arg.startsWith("-")) {
-      throw new FilmError(`Unknown flag ${arg}`);
-    } else if (!target) {
+    } else if (!arg.startsWith("-") && !target) {
       target = arg;
     } else {
-      throw new FilmError(`Unexpected argument ${arg}`);
+      throw new FilmError(`Unknown argument: ${arg}`);
     }
   }
 
   if (!command) {
     if (options.command) command = "terminal";
+    else if (target && !options.script) command = "auto";
     else command = "record";
   }
-  return { command, target, options };
-}
 
-function defaultTarget(cwd: string): string | undefined {
-  if (existsSync(path.join(cwd, "index.html"))) return "./index.html";
-  if (existsSync(path.join(cwd, "examples/web/index.html"))) return "./examples/web/index.html";
-  return undefined;
+  if (command === "auto") {
+    options.auto = true;
+  }
+
+  return { command, target, options };
 }
 
 export async function main(argv = process.argv.slice(2)): Promise<number> {
@@ -147,42 +173,53 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       process.stdout.write(`${readVersion()}\n`);
       return 0;
     }
+    if (parsed.command === "doctor") {
+      const report = runDoctor();
+      process.stdout.write(`${formatDoctorReport(report)}\n`);
+      return report.ok ? 0 : 1;
+    }
+
     const cwd = process.cwd();
     if (parsed.command === "init") {
-      const dest = await initStoryboard(cwd, Boolean(parsed.options.force));
-      process.stdout.write(`Wrote ${path.relative(cwd, dest) || dest}\n`);
+      const file = await initStoryboard(cwd, Boolean(parsed.options.force));
+      process.stdout.write(`Created ${path.relative(cwd, file) || "readme-film.yaml"}\n`);
       return 0;
     }
 
-    const script = parsed.options.script ?? findStoryboardFile(cwd);
-    const options: RecordOptions = { ...parsed.options, cwd, script };
+    const options: RecordOptions = { ...parsed.options, cwd };
+    if (parsed.target) options.target = parsed.target;
 
-    if (parsed.command === "terminal") {
-      if (!options.command && !script) {
-        throw new FilmError('Terminal mode needs --cmd "<command>" or a storyboard with run steps');
+    if (parsed.command !== "auto" && !options.script && !options.command) {
+      const found = findStoryboardFile(cwd);
+      if (found) {
+        options.script = found;
+      } else if (!options.target) {
+        const localIndex = path.join(cwd, "index.html");
+        if (existsSync(localIndex)) {
+          options.target = localIndex;
+          options.auto = true;
+        } else {
+          throw new FilmError(
+            "No readme-film.yaml found. Pass a URL or HTML file (readme-film https://your-app.com), --cmd, or run readme-film init.",
+          );
+        }
       }
-      await record({ ...options, command: options.command });
-      return 0;
     }
 
-    const target = parsed.target ?? options.target ?? defaultTarget(cwd);
-    if (!script && !target) {
-      process.stdout.write(HELP);
-      return 1;
+    const result = await record(options);
+    if (!options.quiet) {
+      const files = [result.gif, result.mp4, result.poster, result.storyboardPath]
+        .filter((f): f is string => Boolean(f))
+        .map((f) => path.relative(cwd, f) || path.basename(f));
+      const sizeStr = result.gifBytes ? ` · GIF ${(result.gifBytes / (1024 * 1024)).toFixed(2)} MB` : "";
+      process.stdout.write(
+        `\nDone (${result.frames} frames, ${(result.durationMs / 1000).toFixed(1)}s${sizeStr}):\n${files.map((f) => `  - ${f}`).join("\n")}\n\nREADME snippet:\n  ${result.markdown}\n`,
+      );
     }
-    await record({ ...options, target, script });
     return 0;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
     process.stderr.write(`readme-film: ${message}\n`);
     return 1;
   }
-}
-
-const entry = process.argv[1] ? path.resolve(process.argv[1]) : "";
-const self = fileURLToPath(import.meta.url);
-if (entry === self || entry.endsWith(`${path.sep}cli.js`) || entry.endsWith(`${path.sep}cli.ts`)) {
-  main().then((code) => {
-    process.exitCode = code;
-  });
 }

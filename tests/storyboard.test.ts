@@ -50,7 +50,8 @@ steps:
 
   it("applies built-in presets", () => {
     const board = parseStoryboardText("preset: mobile-showcase\nsteps: []\n");
-    expect(board.viewport).toEqual({ width: 390, height: 780 });
+    expect(board.viewport).toEqual({ width: 390, height: 844 });
+    expect(board.frame).toBe("mobile");
     expect(board.theme).toBe("paper");
     const cli = applyPreset(
       {

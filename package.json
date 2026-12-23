@@ -1,6 +1,6 @@
 {
   "name": "readme-film",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Turn any app or CLI into a 15-second studio README demo in one command.",
   "type": "module",
   "license": "MIT",
@@ -54,7 +54,7 @@
     "test": "npm run build && vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "record:examples": "node bin/readme-film.js record examples/web/index.html --script examples/web/readme-film.yaml --out docs/assets --basename demo --theme aurora && node bin/readme-film.js terminal --script examples/cli/readme-film.yaml --out docs/assets --basename cli-demo --theme obsidian",
+    "record:examples": "node bin/readme-film.js record examples/web/index.html --script examples/web/readme-film.yaml --out docs/assets --basename demo && node bin/readme-film.js record examples/mobile/index.html --script examples/mobile/readme-film.yaml --out docs/assets --basename mobile-demo && node bin/readme-film.js terminal --script examples/cli/readme-film.yaml --out docs/assets --basename cli-demo",
     "prepare": "npm run build"
   },
   "dependencies": {

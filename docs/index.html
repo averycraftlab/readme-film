@@ -3,342 +3,235 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>readme-film — studio README demos in one command</title>
-<meta name="description" content="Turn any web app or CLI into a 15-second studio README demo GIF/MP4 in one command. CLI + Agent Skill.">
-<meta property="og:title" content="readme-film">
-<meta property="og:description" content="Turn any app or CLI into a 15-second studio README demo in one command.">
-<meta property="og:image" content="https://averycraftlab.github.io/readme-film/assets/social-preview.png">
+<title>readme-film v0.2.0 — Studio README demos in one command</title>
+<meta name="description" content="Turn any web app, mobile UI, or CLI into a 15-second studio README demo GIF/MP4 in one command. Zero-config auto mode, spring cursor & camera, keystroke HUD, iPhone frame, and smart GitHub GIF size budget.">
+<meta property="og:title" content="readme-film v0.2.0">
+<meta property="og:description" content="Turn any web app, mobile UI, or CLI into a 15-second studio README demo in one command.">
+<meta property="og:image" content="https://averycraftlab.github.io/readme-film/assets/poster.png">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b0b0c'/><circle cx='16' cy='16' r='6' fill='%23ff4a1c'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b0b0c'/><circle cx='16' cy='16' r='6' fill='%232563eb'/></svg>">
 <style>
 :root{
-  --paper:#f3f1ec; --ink:#0b0b0c; --muted:#6b6a66; --line:#d6d3cb; --line-strong:#0b0b0c;
-  --accent:#ff4a1c; --dark:#0e0f12;
-  --sans:"Geist","Inter","Helvetica Neue",Arial,"Noto Sans CJK SC",sans-serif;
-  --mono:"Geist Mono","JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,monospace;
-  --serif:"Instrument Serif","Times New Roman",serif;
+  --paper:#f4f1eb; --surface:#ffffff; --ink:#111216; --muted:#5e6068; --line:#dedad1; --line-strong:#111216;
+  --accent:#2563eb; --dark:#0f1116;
+  --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
-a{color:inherit}
-.wrap{max-width:1320px;margin:0 auto;padding:0 32px}
-.mono{font-family:var(--mono)}
-.label{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-
-/* nav */
-nav{border-bottom:1px solid var(--line-strong)}
-.nav{display:flex;align-items:center;justify-content:space-between;height:60px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.02em;text-decoration:none}
-.brand i{width:14px;height:14px;border-radius:50%;background:var(--accent);display:inline-block}
-.navlinks{display:flex;gap:26px;font-size:14px}
-.navlinks a{text-decoration:none}
-.navlinks a:hover{text-decoration:underline;text-underline-offset:4px}
-
-/* hero */
-.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:48px;padding:84px 0 56px;border-bottom:1px solid var(--line)}
-h1{margin:18px 0 0;font-size:clamp(48px,7.2vw,104px);line-height:.92;letter-spacing:-.055em;font-weight:600}
-h1 em{font-family:var(--serif);font-weight:400;font-style:italic;letter-spacing:-.03em}
-.lede{margin:28px 0 0;font-size:20px;max-width:520px;color:#2c2b29}
-.cmds{margin-top:36px;display:grid;gap:10px;max-width:520px}
-.cmd{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line-strong);background:#fff;padding:0 0 0 16px;height:50px;font-family:var(--mono);font-size:14px}
-.cmd span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.cmd{min-width:0;max-width:100%}
-.cmd button{flex:none}
-.cmd .p{color:var(--muted);margin-right:8px}
-.cmd button,.copybtn{border:0;border-left:1px solid var(--line-strong);background:var(--ink);color:#fff;height:100%;padding:0 18px;font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
-.cmd button:hover,.copybtn:hover{background:var(--accent)}
-.meta{display:grid;grid-template-columns:repeat(3,1fr);border-left:1px solid var(--line);align-self:stretch;align-content:end}
-.meta div{padding:0 0 0 18px;border-top:1px solid var(--line);padding-top:14px;padding-bottom:14px}
-.meta b{display:block;font-size:26px;letter-spacing:-.03em;font-weight:600}
-.meta small{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-
-/* stage */
-.stage{padding:40px 0 72px}
-.stage-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:18px}
-.tabs{display:flex;gap:0;border:1px solid var(--line-strong)}
-.tabs button{border:0;background:transparent;padding:8px 16px;font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;color:var(--ink)}
-.tabs button+button{border-left:1px solid var(--line-strong)}
-.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
-.frame{background:var(--dark);padding:0;border:1px solid var(--line-strong);position:relative}
-.frame video,.frame img{display:block;width:100%;height:auto}
-.frame [hidden]{display:none}
-.caption-row{display:flex;justify-content:space-between;margin-top:12px;font-family:var(--mono);font-size:12px;color:var(--muted)}
-
-/* features */
-.features{border-top:1px solid var(--line-strong);display:grid;grid-template-columns:repeat(4,1fr)}
-.features div{padding:28px 24px 36px 0;border-right:1px solid var(--line)}
-.features div+div{padding-left:24px}
-.features div:last-child{border-right:0}
-.features h3{margin:10px 0 8px;font-size:20px;letter-spacing:-.02em}
-.features p{margin:0;color:#3a3936;font-size:15px}
-
-/* studio */
-section.studio{padding:96px 0}
-.sec-head{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-bottom:40px;align-items:end}
-h2{margin:10px 0 0;font-size:clamp(36px,4.6vw,64px);line-height:.95;letter-spacing:-.05em;font-weight:600}
-h2 em{font-family:var(--serif);font-weight:400;font-style:italic}
-.sec-head p{margin:0;color:#3a3936;font-size:17px;max-width:460px}
-.studio-grid{display:grid;grid-template-columns:320px 1fr;border:1px solid var(--line-strong);background:#fff}
-.controls{border-right:1px solid var(--line-strong);padding:22px;display:flex;flex-direction:column;gap:22px}
-.ctl{display:flex;flex-direction:column;gap:8px}
-.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line-strong)}
-.seg button{border:0;background:#fff;padding:9px 6px;font-family:var(--mono);font-size:12px;cursor:pointer;color:var(--ink);text-align:left;padding-left:12px;display:flex;align-items:center;gap:8px}
-.seg button:nth-child(even){border-left:1px solid var(--line-strong)}
-.seg button:nth-child(n+3){border-top:1px solid var(--line-strong)}
-.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
-.sw{width:12px;height:12px;border-radius:50%;border:1px solid rgba(128,128,128,.5);display:inline-block}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
-input[type=text]{width:100%;border:1px solid var(--line-strong);padding:10px 12px;font-family:var(--sans);font-size:14px;background:#fff;color:var(--ink)}
-input[type=range]{width:100%;accent-color:var(--ink)}
-.toggle{position:relative;width:44px;height:24px;border:1px solid var(--line-strong);background:#fff;cursor:pointer;padding:0;flex:none}
-.toggle::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;background:var(--ink);transition:transform .18s}
-.toggle[aria-pressed=true]{background:var(--accent);border-color:var(--accent)}
-.toggle[aria-pressed=true]::after{transform:translateX(20px);background:#fff}
-select{border:1px solid var(--line-strong);padding:9px 10px;font-family:var(--mono);font-size:13px;background:#fff}
-
-.preview-col{display:grid;grid-template-rows:1fr auto}
-.preview{position:relative;overflow:hidden;aspect-ratio:1120/878;display:flex;align-items:center;justify-content:center;transition:background .35s}
-.preview::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
-.win{position:relative;width:70%;margin-bottom:3.5%;border-radius:12px;overflow:hidden;box-shadow:0 30px 70px rgba(0,0,0,.45);transition:transform .5s cubic-bezier(.2,.8,.2,1),border-radius .3s;transform-origin:66% 52%}
-.win img{display:block;width:100%}
-.tb{height:34px;display:flex;align-items:center;justify-content:center;position:relative;background:#f4f6fb;border-bottom:1px solid rgba(15,23,42,.08);font-family:var(--sans);font-size:12px;color:rgba(30,41,59,.62)}
-.tb.dark{background:#1c1f2b;border-bottom-color:rgba(255,255,255,.06);color:rgba(232,236,255,.72)}
-.tl{position:absolute;left:14px;display:flex;gap:7px}
-.tl i{width:11px;height:11px;border-radius:50%}
-.win.nochrome .tb{display:none}
-.win.cli .tb{display:none}
-.win.nochrome.cli img{clip-path:inset(6.6% 0 0 0);margin-top:-4.2%}
-.win.cli{width:68%}
-.cursor{position:absolute;left:66%;top:52%;width:22px;height:26px;transition:opacity .2s;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35));pointer-events:none}
-.ripple{position:absolute;left:calc(66% - 12px);top:calc(52% - 12px);width:40px;height:40px;border-radius:50%;border:2px solid var(--rip,#7dd3a7);opacity:0}
-.preview.rippling .ripple{animation:rip 1.4s ease-out infinite}
-@keyframes rip{0%{transform:scale(.3);opacity:.9}100%{transform:scale(1.5);opacity:0}}
-.pill{position:absolute;left:50%;bottom:2.2%;transform:translateX(-50%);padding:8px 18px;border-radius:999px;font-size:14px;font-weight:500;white-space:nowrap;max-width:80%;overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(8px);transition:opacity .2s}
-.yaml{border-top:1px solid var(--line-strong);background:var(--dark);color:#e8e6e1;position:relative}
-.yaml pre{margin:0;padding:22px 24px;font-family:var(--mono);font-size:13px;line-height:1.6;overflow:auto;white-space:pre}
-.yaml .k{color:#ff8a66}
-.yaml .c{color:#8a8984}
-.yaml .bar{display:flex;justify-content:space-between;align-items:center;padding:10px 12px 10px 24px;border-bottom:1px solid #26272c;font-family:var(--mono);font-size:12px;color:#a3a29d;letter-spacing:.06em;text-transform:uppercase}
-.yaml .copybtn{height:32px;border:1px solid #3a3b41;background:#fff;color:#000}
-
-/* pair */
-.pair{border-top:1px solid var(--line-strong);border-bottom:1px solid var(--line-strong);padding:56px 0;display:grid;grid-template-columns:1fr 1fr;gap:48px}
-.pair a.card{display:block;text-decoration:none;border:1px solid var(--line-strong);padding:28px;background:#fff;transition:transform .2s}
-.pair a.card:hover{transform:translateY(-3px)}
-.pair h3{margin:12px 0 6px;font-size:30px;letter-spacing:-.03em}
-footer{padding:28px 0 40px;display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;color:var(--muted)}
-footer a{color:var(--ink)}
-.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:10px 16px;font-family:var(--mono);font-size:12px;opacity:0;transition:.25s;pointer-events:none}
-.toast.show{opacity:1;transform:translate(-50%,0)}
-
-@media (max-width:900px){
- .hero,.sec-head,.pair{grid-template-columns:1fr}
- .studio-grid{grid-template-columns:1fr}
- .controls{border-right:0;border-bottom:1px solid var(--line-strong)}
- .features{grid-template-columns:1fr 1fr}
- .meta{border-left:0}
- .navlinks a:not(.gh){display:none}
-}
-
-@media (max-width:900px){
- .wrap{padding:0 18px}
- h1{font-size:clamp(36px,10.4vw,72px)}
- .hero{padding-top:48px;padding-bottom:36px;gap:32px}
- .features{grid-template-columns:1fr}
- .features div,.features div+div{padding:20px 0;border-right:0;border-bottom:1px solid var(--line)}
- .cmd{font-size:12.5px}
- .meta{grid-template-columns:repeat(3,1fr)}
- section.studio{padding:56px 0}
- .pill{font-size:11px;padding:5px 10px}
- .tb{height:22px;font-size:9px}
- .tl i{width:7px;height:7px}
- .tl{left:9px;gap:4px}
- .yaml pre{font-size:11.5px;padding:16px}
- .stage-head{flex-wrap:wrap;gap:10px}
- .studio-grid>*,.controls,.preview-col,.yaml,.yaml pre{min-width:0;max-width:100%}
- .yaml pre{overflow-x:auto}
- h1{overflow-wrap:anywhere}
- .hero>div,.sec-head>div{min-width:0}
-}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+header{display:flex;align-items:center;justify-content:space-between;padding:22px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;letter-spacing:-0.02em;text-decoration:none;color:var(--ink)}
+.dot{width:10px;height:10px;border-radius:999px;background:var(--accent)}
+nav{display:flex;align-items:center;gap:20px;font-size:13.5px}
+nav a{color:var(--muted);text-decoration:none;font-weight:500}
+nav a:hover{color:var(--ink)}
+.hero{padding:56px 0 40px;text-align:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:var(--accent);background:rgba(37,99,235,0.09);padding:5px 12px;border-radius:999px;margin-bottom:18px}
+h1{font-size:clamp(34px,5.2vw,56px);line-height:1.05;letter-spacing:-0.035em;margin:0 auto 16px;max-width:820px;font-weight:750}
+.sub{font-size:17px;line-height:1.55;color:var(--muted);max-width:680px;margin:0 auto 28px}
+.cmd-bar{display:inline-flex;align-items:center;gap:12px;background:var(--dark);color:#f8fafc;padding:12px 16px 12px 18px;border-radius:12px;font-family:var(--mono);font-size:13px;max-width:100%;overflow-x:auto;box-shadow:0 16px 40px rgba(17,18,22,0.16)}
+.cmd-bar button{background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.16);color:#fff;padding:6px 11px;border-radius:7px;font-size:12px;font-family:var(--sans);font-weight:600;cursor:pointer}
+.cmd-bar button:hover{background:rgba(255,255,255,0.2)}
+.demo-stage{margin:38px auto 0;max-width:980px}
+.demo-tabs{display:inline-flex;background:#e8e4dc;padding:4px;border-radius:11px;gap:4px;margin-bottom:18px}
+.demo-tab{border:0;background:transparent;padding:8px 16px;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;font-family:var(--sans)}
+.demo-tab.active{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,0.08)}
+.demo-frame{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 24px 64px rgba(17,18,22,0.08)}
+.demo-frame img{display:block;width:100%;height:auto;border-radius:12px;margin:0 auto}
+.demo-frame img.mobile{max-width:440px}
+.section{padding:56px 0;border-top:1px solid var(--line)}
+.section h2{font-size:28px;letter-spacing:-0.025em;margin:0 0 8px}
+.section p.lead{color:var(--muted);margin:0 0 28px;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card h3{margin:0 0 8px;font-size:15.5px;letter-spacing:-0.01em}
+.card p{margin:0;font-size:13.5px;line-height:1.55;color:var(--muted)}
+.builder{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+@media(max-width:860px){.builder{grid-template-columns:1fr}}
+.controls{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.04em}
+.field select,.field input[type="text"],.field input[type="range"]{width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:#faf9f7;font-family:var(--sans);font-size:13.5px;color:var(--ink)}
+.check-row{display:flex;align-items:center;justify-content:space-between;font-size:13.5px;font-weight:500}
+.output-box{background:var(--dark);color:#e2e8f0;border-radius:14px;padding:20px;font-family:var(--mono);font-size:12.5px;line-height:1.6;overflow-x:auto}
+.output-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-family:var(--sans);font-size:12px;color:#94a3b8}
+.output-head button{background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.16);color:#fff;padding:5px 10px;border-radius:7px;font-size:12px;cursor:pointer}
+pre{margin:0;white-space:pre-wrap}
+footer{padding:36px 0 48px;border-top:1px solid var(--line);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted)}
+footer a{color:var(--ink);text-decoration:none;font-weight:500}
 </style>
 </head>
 <body>
-<nav><div class="wrap nav">
-  <a class="brand" href="#"><i></i>readme-film</a>
-  <div class="navlinks"><a href="#demos">Demos</a><a href="#studio">Studio</a><a href="#pair">Pairs with</a><a href="https://github.com/averycraftlab/readme-film/blob/main/README.zh-CN.md">中文</a><a class="gh" href="https://github.com/averycraftlab/readme-film">GitHub ↗</a></div>
-</div></nav>
+<div class="wrap">
+  <header>
+    <a class="brand" href="https://github.com/averycraftlab/readme-film"><span class="dot"></span>readme-film <span style="font-weight:500;color:var(--muted)">v0.2.0</span></a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#studio">YAML Studio</a>
+      <a href="https://github.com/averycraftlab/og-atelier">og-atelier</a>
+      <a href="https://github.com/averycraftlab/readme-film">GitHub →</a>
+    </nav>
+  </header>
 
-<header class="wrap hero">
-  <div>
-    <div class="label">Avery Craft Lab — Tool 01 · CLI + Agent Skill</div>
-    <h1>Film the README.<br><em>One command.</em></h1>
-    <p class="lede">Turn any web app or CLI into a 15-second studio demo: macOS window chrome, eased cursor with click ripples, zoom-on-action, caption pills, and a GitHub-ready GIF, MP4 and 2× poster.</p>
-    <div class="cmds">
-      <div class="cmd"><span><span class="p">$</span>npx -y github:averycraftlab/readme-film</span><button data-copy="npx -y github:averycraftlab/readme-film">Copy</button></div>
-      <div class="cmd"><span><span class="p">$</span>npx skills add averycraftlab/readme-film</span><button data-copy="npx skills add averycraftlab/readme-film">Copy</button></div>
+  <section class="hero">
+    <div class="eyebrow">v0.2.0 · Zero-Config + Spring Physics + Keystroke HUD + Mobile Frame</div>
+    <h1>Turn any app or CLI into a 15-second studio README demo.</h1>
+    <p class="sub">Point one command at any URL, mobile web app, or CLI. Get curved spring cursor physics, frosted-glass macOS keycaps, iPhone bezel framing, and a GitHub-sized GIF automatically.</p>
+    <div class="cmd-bar">
+      <code id="hero-cmd">npx -y github:averycraftlab/readme-film https://your-app.com</code>
+      <button type="button" onclick="copyText('hero-cmd', this)">Copy</button>
     </div>
-  </div>
-  <div class="meta">
-    <div><b>GIF</b><small>+ MP4 + poster</small></div>
-    <div><b>4</b><small>studio themes</small></div>
-    <div><b>3</b><small>storyboard presets</small></div>
-    <div><b>MIT</b><small>license</small></div>
-    <div><b>Node 18+</b><small>local, no API key</small></div>
-    <div><b>Agents</b><small>Claude · Cursor · Codex</small></div>
-  </div>
-</header>
 
-<main>
-<section class="wrap stage" id="demos">
-  <div class="stage-head">
-    <div class="label">Real output — dogfooded from examples/</div>
-    <div class="tabs" role="tablist">
-      <button role="tab" aria-selected="true" data-tab="web">Web app</button>
-      <button role="tab" aria-selected="false" data-tab="cli">CLI</button>
+    <div class="demo-stage">
+      <div class="demo-tabs" role="tablist">
+        <button class="demo-tab active" data-demo="desktop">Desktop Web (2.1 MB)</button>
+        <button class="demo-tab" data-demo="mobile">iPhone Frame (760 KB)</button>
+        <button class="demo-tab" data-demo="cli">Studio CLI (235 KB)</button>
+      </div>
+      <div class="demo-frame">
+        <img id="stage-img" src="assets/demo.gif" alt="readme-film studio demo" />
+      </div>
     </div>
-  </div>
-  <div class="frame">
-    <video id="v-web" src="assets/demo.mp4" poster="assets/poster.png" autoplay muted loop playsinline preload="auto"></video>
-    <img id="v-cli" src="assets/cli-demo.gif" alt="readme-film CLI demo" hidden>
-  </div>
-  <div class="caption-row"><span id="cap-l">examples/web · theme aurora · hero-15s</span><span>MP4 · GIF · poster.png</span></div>
-</section>
+  </section>
 
-<div class="wrap"><div class="features">
-  <div><div class="label">01</div><h3>Window chrome</h3><p>macOS traffic lights, rounded window and a soft studio shadow, framed on a crafted backdrop.</p></div>
-  <div><div class="label">02</div><h3>Cursor &amp; ripples</h3><p>Eased pointer travel and click ripples, so viewers follow every interaction.</p></div>
-  <div><div class="label">03</div><h3>Zoom on action</h3><p>The camera pushes in on the control that just fired, then pulls back.</p></div>
-  <div><div class="label">04</div><h3>Captions &amp; export</h3><p>Caption pills, palette-optimized GIFs under GitHub's size sweet spot, H.264 MP4.</p></div>
-</div></div>
-
-<section class="wrap studio" id="studio">
-  <div class="sec-head">
-    <div><div class="label">Studio — config generator</div><h2>Pick a look.<br><em>Copy the YAML.</em></h2></div>
-    <p>Tweak theme, window chrome, cursor, zoom and caption. The preview updates live and the generator writes a valid <span class="mono">readme-film.yaml</span> you can drop into your repo and record with <span class="mono">npx readme-film</span>.</p>
-  </div>
-  <div class="studio-grid">
-    <div class="controls">
-      <div class="ctl"><span class="label">Theme</span>
-        <div class="seg" id="themes">
-          <button data-v="midnight" aria-pressed="false"><span class="sw" style="background:#1b2450"></span>midnight</button>
-          <button data-v="aurora" aria-pressed="true"><span class="sw" style="background:#1a6b6b"></span>aurora</button>
-          <button data-v="paper" aria-pressed="false"><span class="sw" style="background:#e9e1d2"></span>paper</button>
-          <button data-v="obsidian" aria-pressed="false"><span class="sw" style="background:#111214"></span>obsidian</button>
-        </div></div>
-      <div class="ctl"><span class="label">Preset</span>
-        <select id="preset"><option value="hero-15s">hero-15s</option><option value="mobile-showcase">mobile-showcase</option><option value="cli-quick">cli-quick</option></select></div>
-      <div class="ctl"><span class="label">Caption</span><input type="text" id="caption" maxlength="48" value="One command. Studio output."></div>
-      <div class="ctl"><div class="row"><span class="label">Zoom · <span id="zv">1.22×</span></span></div><input type="range" id="zoom" min="1" max="1.6" step="0.02" value="1.22"></div>
-      <div class="ctl"><div class="row"><span class="label">Cursor &amp; ripple (preview)</span><button class="toggle" id="cursor" aria-pressed="true" aria-label="Toggle cursor"></button></div></div>
-      <div class="ctl"><div class="row"><span class="label">Window chrome</span><button class="toggle" id="chrome" aria-pressed="true" aria-label="Toggle chrome"></button></div></div>
-      <div class="ctl"><div class="row"><span class="label">Caption pill</span><button class="toggle" id="showcap" aria-pressed="true" aria-label="Toggle caption"></button></div></div>
+  <section class="section" id="features">
+    <h2>Built for real README pain points</h2>
+    <p class="lead">Everything that makes Screen Studio clips feel alive — automated, deterministic, and headless on Linux CI.</p>
+    <div class="grid">
+      <div class="card"><h3>Zero-Config Auto Mode</h3><p>Pass any URL or local HTML file. Inspects buttons, tabs, inputs, and ⌘K triggers, records a 10–15s film, and saves an editable <code>readme-film.yaml</code>.</p></div>
+      <div class="card"><h3>Spring Cursor &amp; Camera</h3><p>Curved quadratic bezier pointer motion with spring settle, dual-ring click ripples, and spring-eased focus zoom (1.35x–1.6x).</p></div>
+      <div class="card"><h3>Frosted-Glass Keystroke HUD</h3><p><code>hotkey: Meta+K</code> and <code>press: Enter</code> display tactile macOS keycap pills (<code>⌘ K</code>, <code>↵</code>) cleanly in the lower corner.</p></div>
+      <div class="card"><h3>iPhone Mobile Bezel</h3><p><code>frame: mobile</code> renders a 390×844 viewport inside a titanium bezel with Dynamic Island, side buttons, and home indicator.</p></div>
+      <div class="card"><h3>Smart GitHub Size Budget</h3><p><code>--max-mb</code> runs two-pass <code>ffmpeg</code> palette encoding and progressively tunes FPS/colors/scale until your GIF fits under budget.</p></div>
+      <div class="card"><h3>Instant Doctor Diagnostics</h3><p>Run <code>readme-film doctor</code> to verify Node.js, Playwright Chromium, and ffmpeg with one-line fix commands.</p></div>
     </div>
-    <div class="preview-col">
-      <div class="preview rippling" id="preview">
-        <div class="win" id="win">
-          <div class="tb" id="tb"><span class="tl"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></span><span class="tt" id="tt">Lumen — Today</span></div>
-          <img id="shot" src="assets/preview-web.png" alt="Preview of the Lumen demo">
-          <svg class="cursor" id="cur" viewBox="0 0 22 26"><path d="M1 1 L1 21 L6.2 16.4 L9.6 24 L13 22.5 L9.6 15.2 L17 15 Z" fill="#fff" stroke="#111318" stroke-width="1.4" stroke-linejoin="round"/></svg>
-          <div class="ripple" id="ripple"></div>
+  </section>
+
+  <section class="section" id="studio">
+    <h2>Interactive Storyboard Studio</h2>
+    <p class="lead">Configure your theme, bezel, keystroke HUD, and GitHub GIF budget — copy the CLI command or YAML straight into your repo.</p>
+    <div class="builder">
+      <div class="controls">
+        <div class="field">
+          <label for="f-url">Target URL or HTML</label>
+          <input id="f-url" type="text" value="https://your-app.com" />
         </div>
-        <div class="pill" id="pill">One command. Studio output.</div>
+        <div class="field">
+          <label for="f-theme">Studio Backdrop Theme</label>
+          <select id="f-theme">
+            <option value="mineral" selected>mineral — Warm architectural stone</option>
+            <option value="slate">slate — Deep architectural slate</option>
+            <option value="obsidian">obsidian — Matte graphite dark</option>
+            <option value="paper">paper — Swiss editorial paper</option>
+            <option value="midnight">midnight — Deep ink navy</option>
+            <option value="aurora">aurora — Nordic teal-slate</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-frame">Device Frame</label>
+          <select id="f-frame">
+            <option value="window" selected>window — macOS studio chrome</option>
+            <option value="mobile">mobile — iPhone titanium bezel (390×844)</option>
+            <option value="none">none — Frameless canvas</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-mb">GitHub GIF Budget: <span id="mb-val">3.5</span> MB</label>
+          <input id="f-mb" type="range" min="1.5" max="8" step="0.5" value="3.5" />
+        </div>
+        <div class="check-row">
+          <span>Include ⌘K Keystroke HUD</span>
+          <input id="f-hud" type="checkbox" checked />
+        </div>
       </div>
-      <div class="yaml">
-        <div class="bar"><span>readme-film.yaml</span><button class="copybtn" id="copyyaml">Copy YAML</button></div>
-        <pre id="yaml"></pre>
+
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="output-box">
+          <div class="output-head"><span>One-command zero-config CLI</span><button type="button" onclick="copyText('out-cli', this)">Copy</button></div>
+          <pre id="out-cli"></pre>
+        </div>
+        <div class="output-box">
+          <div class="output-head"><span>readme-film.yaml</span><button type="button" onclick="copyText('out-yaml', this)">Copy</button></div>
+          <pre id="out-yaml"></pre>
+        </div>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<section class="wrap pair" id="pair">
-  <div><div class="label">Part of Avery Craft Lab</div><h2 style="font-size:clamp(32px,3.6vw,48px)">Demo film +<br><em>launch poster.</em></h2></div>
-  <a class="card" href="https://github.com/averycraftlab/og-atelier"><div class="label">Pairs with · Tool 02</div><h3>og-atelier ↗</h3><div>Studio Open Graph cards, GitHub social previews and release posters in one command.</div></a>
-</section>
-</main>
-<footer class="wrap"><span>© Avery Craft Lab · MIT</span><span><a href="https://github.com/averycraftlab/readme-film">github.com/averycraftlab/readme-film</a></span></footer>
-<div class="toast" id="toast">Copied</div>
-
+  <footer>
+    <div>MIT License · Built by <a href="https://github.com/averycraftlab">Avery Craft Lab</a></div>
+    <div>Check setup anytime: <code>npx -y github:averycraftlab/readme-film doctor</code></div>
+  </footer>
+</div>
 <script>
-(function(){
-  var toast=document.getElementById('toast'),tt;
-  function copy(text,msg){
-    function done(){toast.textContent=msg||'Copied';toast.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){toast.classList.remove('show')},1400)}
-    if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(text).then(done,fallback)}else fallback();
-    function fallback(){var a=document.createElement('textarea');a.value=text;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove();done()}
-  }
-  document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy(b.getAttribute('data-copy'))})});
+const demos = {
+  desktop: { src: "assets/demo.gif", cls: "" },
+  mobile: { src: "assets/mobile-demo.gif", cls: "mobile" },
+  cli: { src: "assets/cli-demo.gif", cls: "" },
+};
+document.querySelectorAll(".demo-tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".demo-tab").forEach(b => b.classList.toggle("active", b === btn));
+    const d = demos[btn.dataset.demo];
+    const img = document.getElementById("stage-img");
+    img.src = d.src;
+    img.className = d.cls;
+  });
+});
 
-  // tabs
-  var tabs=document.querySelectorAll('.tabs button');
-  tabs.forEach(function(t){t.addEventListener('click',function(){
-    tabs.forEach(function(x){x.setAttribute('aria-selected',x===t)});
-    var cli=t.dataset.tab==='cli';
-    document.getElementById('v-web').hidden=cli;document.getElementById('v-cli').hidden=!cli;
-    document.getElementById('cap-l').textContent=cli?'examples/cli · theme obsidian · cli-quick':'examples/web · theme aurora · hero-15s';
-  })});
+function updateStudio() {
+  const url = document.getElementById("f-url").value.trim() || "https://your-app.com";
+  const theme = document.getElementById("f-theme").value;
+  const frame = document.getElementById("f-frame").value;
+  const mb = document.getElementById("f-mb").value;
+  const hud = document.getElementById("f-hud").checked;
+  document.getElementById("mb-val").textContent = mb;
 
-  var THEMES={
-    midnight:{bg:'radial-gradient(60% 60% at 20% 10%, rgba(99,132,255,.38), transparent 70%), radial-gradient(50% 50% at 90% 90%, rgba(168,85,247,.22), transparent 70%), linear-gradient(160deg,#1b2450,#10162f 48%,#070914)',pill:'rgba(10,12,20,.78)',pt:'#f6f7fb',pb:'rgba(255,255,255,.14)',rip:'rgba(125,168,255,.9)',shot:'web'},
-    aurora:{bg:'radial-gradient(60% 60% at 15% 15%, rgba(45,212,191,.34), transparent 70%), radial-gradient(55% 55% at 90% 85%, rgba(232,121,249,.28), transparent 70%), linear-gradient(150deg,#12343c,#1a2150 42%,#2a1240)',pill:'rgba(12,16,28,.76)',pt:'#f8fafc',pb:'rgba(255,255,255,.16)',rip:'rgba(45,212,191,.95)',shot:'web'},
-    paper:{bg:'radial-gradient(70% 70% at 50% 0%, #fbf7ee, transparent 70%), linear-gradient(180deg,#efe7d8,#e3d8c4)',pill:'rgba(28,24,20,.86)',pt:'#fbf7ee',pb:'rgba(255,255,255,.12)',rip:'rgba(200,90,40,.9)',shot:'web'},
-    obsidian:{bg:'radial-gradient(60% 60% at 80% 100%, rgba(80,200,160,.14), transparent 70%), linear-gradient(180deg,#16171a,#0b0c0e)',pill:'rgba(255,255,255,.08)',pt:'#f4f4f5',pb:'rgba(255,255,255,.14)',rip:'rgba(125,211,167,.9)',shot:'cli'}
-  };
-  var s={theme:'aurora',preset:'hero-15s',caption:'One command. Studio output.',zoom:1.22,cursor:true,chrome:true,showcap:true};
-  var $=function(id){return document.getElementById(id)};
-  function q(v){return /[:#'"]|^\s|\s$/.test(v)?'"'+v.replace(/"/g,'\\"')+'"':v}
-  function yaml(){
-    var L=['# readme-film.yaml — generated at averycraftlab.github.io/readme-film','name: my-demo','type: '+(s.preset==='cli-quick'?'terminal':'browser'),'preset: '+s.preset,'theme: '+s.theme];
-    if(s.preset!=='cli-quick')L.push('url: http://127.0.0.1:5173');
-    L.push('title: My App');
-    if(!s.chrome)L.push('chrome: false');
-    if(s.showcap&&s.caption)L.push('caption: '+q(s.caption));
-    L.push('steps:');
-    if(s.preset==='cli-quick'){
-      L.push('  - run: npm test');
-    }else{
-      if(s.showcap&&s.caption)L.push('  - caption: '+q(s.caption));
-      L.push('  - click: "#primary-action"');
-      if(s.zoom>1.001){L.push('  - zoom:','      selector: "#primary-action"','      scale: '+s.zoom.toFixed(2),'      duration: 0.7');L.push('  - pause: 0.9');L.push('  - zoom:','      scale: 1','      duration: 0.55')}
-      else L.push('  - pause: 1.2');
-    }
-    return L.join('\n');
-  }
-  function paint(){
-    var t=THEMES[s.theme],p=$('preview');
-    p.style.background=t.bg;
-    var pill=$('pill');pill.style.background=t.pill;pill.style.color=t.pt;pill.style.border='1px solid '+t.pb;
-    pill.textContent=s.caption;pill.style.opacity=(s.showcap&&s.caption)?1:0;
-    $('ripple').style.setProperty('--rip',t.rip);
-    $('win').style.transform='scale('+s.zoom+')';
-    $('win').classList.toggle('nochrome',!s.chrome);
-    $('cur').style.opacity=s.cursor?1:0;$('ripple').style.display=s.cursor?'block':'none';
-    p.classList.toggle('rippling',s.cursor);
-    var cli=t.shot==='cli';
-    $('shot').src=cli?'assets/preview-cli.png':'assets/preview-web.png';
-    $('win').classList.toggle('cli',cli);
-    $('tb').classList.toggle('dark',cli||s.theme==='midnight');
-    $('tt').textContent=cli?'lumen — zsh':'Lumen — Today';
-    $('zv').textContent=s.zoom.toFixed(2)+'×';
-    var y=yaml();
-    $('yaml').innerHTML=y.split('\n').map(function(l){
-      var e=l.replace(/&/g,'&amp;').replace(/</g,'&lt;');
-      if(/^\s*#/.test(e))return '<span class="c">'+e+'</span>';
-      return e.replace(/^(\s*(?:- )?)([a-z]+):/,'$1<span class="k">$2</span>:');
-    }).join('\n');
-    return y;
-  }
-  document.querySelectorAll('#themes button').forEach(function(b){b.addEventListener('click',function(){
-    s.theme=b.dataset.v;document.querySelectorAll('#themes button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});paint()})});
-  $('preset').addEventListener('change',function(){s.preset=this.value;paint()});
-  $('caption').addEventListener('input',function(){s.caption=this.value;paint()});
-  $('zoom').addEventListener('input',function(){s.zoom=parseFloat(this.value);paint()});
-  ['cursor','chrome','showcap'].forEach(function(id){$(id).addEventListener('click',function(){s[id]=!s[id];this.setAttribute('aria-pressed',s[id]);paint()})});
-  $('copyyaml').addEventListener('click',function(){copy(yaml(),'YAML copied')});
-  paint();
-})();
+  const flags = [`--theme ${theme}`, frame !== "window" ? `--frame ${frame}` : "", `--max-mb ${mb}`, !hud ? "--no-hud" : ""].filter(Boolean).join(" ");
+  document.getElementById("out-cli").textContent = `npx -y github:averycraftlab/readme-film ${url} ${flags}`;
+
+  const yaml = [
+    "name: hero-demo",
+    "type: browser",
+    `theme: ${theme}`,
+    frame !== "window" ? `frame: ${frame}` : null,
+    `url: ${url}`,
+    `width: ${frame === "mobile" ? 680 : 1120}`,
+    "fps: 16",
+    `maxMb: ${mb}`,
+    !hud ? "keystrokeHud: false" : null,
+    "steps:",
+    "  - caption: Meet your app in 15 seconds",
+    "  - pause: 0.9",
+    "  - click: \"#primary-action\"",
+    hud ? "  - hotkey: Meta+K" : null,
+    "  - zoom:",
+    "      selector: \"#primary-action\"",
+    "      scale: 1.38",
+    "      duration: 0.65",
+    "  - pause: 0.7",
+    "  - zoom:",
+    "      scale: 1",
+    "      duration: 0.55",
+    "  - caption: Studio GIF ready for GitHub",
+    "  - pause: 1.1",
+  ].filter(Boolean).join("\n");
+  document.getElementById("out-yaml").textContent = yaml;
+}
+
+["f-url","f-theme","f-frame","f-mb","f-hud"].forEach(id => {
+  document.getElementById(id).addEventListener("input", updateStudio);
+  document.getElementById(id).addEventListener("change", updateStudio);
+});
+updateStudio();
+
+function copyText(id, btn) {
+  navigator.clipboard.writeText(document.getElementById(id).textContent);
+  const old = btn.textContent;
+  btn.textContent = "Copied!";
+  setTimeout(() => { btn.textContent = old; }, 1400);
+}
 </script>
 </body>
 </html>

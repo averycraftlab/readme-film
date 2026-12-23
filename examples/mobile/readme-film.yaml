@@ -1,0 +1,27 @@
+name: lumen-mobile
+type: browser
+preset: mobile-showcase
+frame: mobile
+theme: paper
+url: ./index.html
+title: Lumen Mobile
+width: 680
+fps: 16
+maxMb: 3.5
+steps:
+  - caption: Native iPhone bezel frame for mobile web apps
+  - pause: 0.9
+  - click: "#seg-prod"
+  - pause: 0.4
+  - click: "#toggle-auto"
+  - zoom:
+      selector: "#toggle-auto"
+      scale: 1.35
+      duration: 0.6
+  - pause: 0.65
+  - zoom:
+      scale: 1
+      duration: 0.5
+  - click: "#ship-btn"
+  - caption: "frame: mobile — 390×844 studio showcase"
+  - pause: 1.2

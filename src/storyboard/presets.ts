@@ -13,10 +13,11 @@ export function applyPreset(board: Storyboard, preset: PresetName | undefined): 
       ...board,
       preset,
       type: board.type === "terminal" ? "terminal" : "browser",
-      theme: board.theme ?? "aurora",
+      theme: board.theme ?? "mineral",
       fps: board.fps || 16,
       width: board.width || 1120,
       chrome: board.chrome,
+      frame: board.frame ?? "window",
     };
   }
   if (preset === "cli-quick") {
@@ -27,6 +28,7 @@ export function applyPreset(board: Storyboard, preset: PresetName | undefined): 
       theme: board.theme ?? "obsidian",
       fps: board.fps || 16,
       width: board.width || 1080,
+      frame: board.frame ?? "window",
     };
   }
   return {
@@ -36,13 +38,14 @@ export function applyPreset(board: Storyboard, preset: PresetName | undefined): 
     theme: board.theme ?? "paper",
     fps: board.fps || 16,
     width: board.width || 720,
-    viewport: board.viewport ?? { width: 390, height: 780 },
+    frame: board.frame ?? "mobile",
+    viewport: board.viewport ?? { width: 390, height: 844 },
   };
 }
 
 export function defaultThemeFor(kind: Storyboard["type"], preset?: PresetName): ThemeName {
   if (preset === "cli-quick" || kind === "terminal") return "obsidian";
   if (preset === "mobile-showcase") return "paper";
-  if (preset === "hero-15s") return "aurora";
-  return "midnight";
+  if (preset === "hero-15s") return "mineral";
+  return "slate";
 }

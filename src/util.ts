@@ -25,6 +25,71 @@ export function easeOutQuad(t: number): number {
   return 1 - (1 - x) * (1 - x);
 }
 
+/**
+ * Analytically solved underdamped spring curve normalized to f(0)=0, f(1)=1.
+ * Produces Screen Studio-style crisp acceleration with subtle 3-5% settle overshoot.
+ */
+export function springEase(t: number, damping = 0.78, frequency = 7.2): number {
+  const x = clamp(t, 0, 1);
+  if (x === 0) return 0;
+  if (x === 1) return 1;
+  const decay = Math.exp(-damping * frequency * x);
+  const wd = frequency * Math.sqrt(Math.max(0.01, 1 - damping * damping));
+  const raw = 1 - decay * (Math.cos(wd * x) + (damping * frequency / wd) * Math.sin(wd * x));
+  const endDecay = Math.exp(-damping * frequency);
+  const endRaw = 1 - endDecay * (Math.cos(wd) + (damping * frequency / wd) * Math.sin(wd));
+  return endRaw !== 0 ? raw / endRaw : raw;
+}
+
+/**
+ * Evaluate a quadratic bezier point at parameter t (can slightly exceed 1 for spring settle).
+ */
+export function quadBezier(
+  from: { x: number; y: number },
+  control: { x: number; y: number },
+  to: { x: number; y: number },
+  t: number,
+): { x: number; y: number } {
+  const u = 1 - t;
+  return {
+    x: u * u * from.x + 2 * u * t * control.x + t * t * to.x,
+    y: u * u * from.y + 2 * u * t * control.y + t * t * to.y,
+  };
+}
+
+export function formatKeyLabel(raw: string): string {
+  const key = raw.trim();
+  const lower = key.toLowerCase();
+  if (lower === "meta" || lower === "cmd" || lower === "command" || lower === "super") return "⌘";
+  if (lower === "shift") return "⇧";
+  if (lower === "alt" || lower === "option") return "⌥";
+  if (lower === "control" || lower === "ctrl") return "⌃";
+  if (lower === "enter" || lower === "return") return "↵";
+  if (lower === "escape" || lower === "esc") return "Esc";
+  if (lower === "backspace") return "⌫";
+  if (lower === "tab") return "⇥";
+  if (lower === "space" || lower === " ") return "Space";
+  if (lower === "arrowup") return "↑";
+  if (lower === "arrowdown") return "↓";
+  if (lower === "arrowleft") return "←";
+  if (lower === "arrowright") return "→";
+  return key.length === 1 ? key.toUpperCase() : key;
+}
+
+export function toPlaywrightKey(raw: string): string {
+  const key = raw.trim();
+  const lower = key.toLowerCase();
+  if (lower === "cmd" || lower === "command" || lower === "super" || lower === "⌘") return "Meta";
+  if (lower === "ctrl" || lower === "⌃") return "Control";
+  if (lower === "option" || lower === "⌥") return "Alt";
+  if (lower === "⇧") return "Shift";
+  if (lower === "return" || lower === "↵") return "Enter";
+  if (lower === "esc") return "Escape";
+  if (lower === "space") return "Space";
+  if (key.length === 1) return key.toLowerCase();
+  return key;
+}
+
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

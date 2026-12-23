@@ -1,8 +1,9 @@
-export type ThemeName = "midnight" | "aurora" | "paper" | "obsidian";
+export type ThemeName = "midnight" | "aurora" | "paper" | "obsidian" | "mineral" | "slate";
 export type OutputFormat = "gif" | "mp4" | "both";
 export type CaptionPosition = "top" | "bottom";
 export type StoryboardKind = "browser" | "terminal";
 export type PresetName = "hero-15s" | "cli-quick" | "mobile-showcase";
+export type FrameKind = "window" | "mobile" | "none";
 
 export interface Viewport {
   width: number;
@@ -34,6 +35,11 @@ export interface CaptionState {
   opacity: number;
 }
 
+export interface KeystrokeState {
+  keys: string[];
+  opacity: number;
+}
+
 export interface Point {
   x: number;
   y: number;
@@ -54,6 +60,8 @@ export type Step =
   | { kind: "hover"; selector: string }
   | { kind: "scroll"; y: number; selector?: string }
   | { kind: "zoom"; selector?: string; x?: number; y?: number; scale: number; duration: number }
+  | { kind: "hotkey"; keys: string[]; hold?: number }
+  | { kind: "press"; key: string; hold?: number }
   | { kind: "caption"; text: string; position: CaptionPosition; duration?: number }
   | { kind: "pause"; seconds: number }
   | { kind: "run"; command: string }
@@ -66,6 +74,9 @@ export interface Storyboard {
   width: number;
   fps: number;
   chrome: boolean;
+  frame?: FrameKind;
+  keystrokeHud?: boolean;
+  maxMb?: number;
   url?: string;
   viewport?: Viewport;
   preset?: PresetName;
@@ -86,8 +97,14 @@ export interface RecordOptions {
   outDir?: string;
   basename?: string;
   chrome?: boolean;
+  frame?: FrameKind;
+  keystrokeHud?: boolean;
+  maxMb?: number;
   caption?: string;
   preset?: PresetName;
+  auto?: boolean;
+  saveStoryboard?: boolean;
+  force?: boolean;
   cwd?: string;
   quiet?: boolean;
 }
@@ -96,6 +113,9 @@ export interface RecordResult {
   gif?: string;
   mp4?: string;
   poster: string;
+  storyboardPath?: string;
+  gifBytes?: number;
+  markdown: string;
   frames: number;
   durationMs: number;
   outDir: string;
@@ -112,7 +132,9 @@ export interface Theme {
   window: {
     radius: number;
     border: string;
+    highlight: string;
     shadow: string;
+    contactShadow: string;
     shadowBlur: number;
     titleBar: string;
     titleBarBorder: string;
@@ -122,6 +144,13 @@ export interface Theme {
   };
   caption: {
     bg: string;
+    text: string;
+    border: string;
+  };
+  hud: {
+    bg: string;
+    keyBg: string;
+    keyBorder: string;
     text: string;
     border: string;
   };
@@ -155,4 +184,6 @@ export interface Layout {
   contentWidth: number;
   contentHeight: number;
   radius: number;
+  bezel: number;
+  mobile: boolean;
 }

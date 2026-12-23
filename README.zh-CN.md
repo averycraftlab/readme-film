@@ -1,145 +1,134 @@
 # readme-film
 
-**一条命令，把任意网页或 CLI 变成 15 秒工作室级 README 演示。**
+**一条命令，把任意网页应用、移动端界面或 CLI 录制成 15 秒工作室级 README 演示大片。**
 
-![readme-film 网页演示](docs/assets/demo.gif)
+![readme-film 桌面端演示](docs/assets/demo.gif)
 
 <p align="center">
-  **展示页：** [averycraftlab.github.io/readme-film](https://averycraftlab.github.io/readme-film/) · **搭配使用：** [og-atelier](https://github.com/averycraftlab/og-atelier) —— 一键生成工作室级 Open Graph 卡片与 GitHub 社交预览图 · [Avery Craft Lab](https://github.com/averycraftlab) 出品
+  <strong>在线体验页：</strong><a href="https://averycraftlab.github.io/readme-film/">averycraftlab.github.io/readme-film</a> ·
+  <strong>生态搭档：</strong><a href="https://github.com/averycraftlab/og-atelier">og-atelier</a>（GitHub 社交头图与发版海报生成器） ·
+  <a href="https://github.com/averycraftlab">Avery Craft Lab</a> 出品
 </p>
 
 <p align="center">
-  <a href="README.md">English</a>
-  ·
-  <a href="#快速开始">快速开始</a>
-  ·
-  <a href="#分镜脚本">分镜脚本</a>
-  ·
+  <a href="README.md">English</a> ·
+  <a href="#零配置快速上手">快速上手</a> ·
+  <a href="#为什么选择-readme-film">对比</a> ·
+  <a href="#桌面端移动端与终端演示">演示效果</a> ·
+  <a href="#分镜脚本">分镜脚本</a> ·
   <a href="#github-action">GitHub Action</a>
 </p>
 
-自己录 README GIF，通常要花很久：构图、光标、缩放、字幕、压缩。`readme-film` 把这些收成一次成片：macOS 窗口外框、动画光标和点击波纹、动作时平滑推进、字幕胶囊，以及适合 GitHub 的体积。
+手动录一个好看的 README GIF 往往要反复重录、后期补镜头缩放、加快捷键提示、再手动压缩体积。**`readme-film`** 把整套工作室后期流程收进一条命令：
+
+- **零配置自动出片** — 直接传入 URL 或本地 HTML 文件，自动识别页面交互控件、合成 10–15 秒分镜、录制成片、导出可微调的 `readme-film.yaml` 并输出可直接粘贴的 Markdown 代码。
+- **Screen Studio 级物理动效** — 二次贝塞尔曲线弹簧光标、带阴影的 macOS 矢量指针、双环点击波纹、以及聚焦控件的弹簧镜头缩放与平滑回拉。
+- **毛玻璃 macOS 快捷键 HUD** — `hotkey: Meta+K` 与 `press: Enter` 自动在窗口右下角弹出精致键帽（`⌘ K`、`↵`）。
+- **桌面端、iPhone 真机框与终端一体化** — 支持 macOS 窗口、`frame: mobile` 钛金属 iPhone 边框（`390×844`）及 ANSI 彩色终端录制。
+- **GitHub 智能体积预算（`--max-mb`）** — 双通道 `ffmpeg` 调色板编码器自动检测体积，超标时阶梯式微调帧率、色数与分辨率，确保 GIF 清晰且稳稳低于预算（默认 `5 MB`）。
+- **艺术指导级工作室背景** — 内置 `mineral`、`slate`、`obsidian`、`paper`、`midnight`、`aurora` 六套主题与双层环境+接触阴影。
+
+---
+
+## 零配置快速上手
+
+> **安装说明：** 包暂未发布至 npm，当前直接通过 GitHub 运行 `npx -y github:averycraftlab/readme-film` 即可。
 
 ```bash
-npx -y github:averycraftlab/readme-film
+# 1. 一键环境自检（Node.js、Playwright Chromium、ffmpeg）
+npx -y github:averycraftlab/readme-film doctor
+
+# 2. 零配置直接录制任意网址或本地 HTML
+npx -y github:averycraftlab/readme-film https://your-app.com
+
+# 3. 使用 iPhone 真机边框录制移动端网页
+npx -y github:averycraftlab/readme-film https://your-app.com --frame mobile --theme paper
+
+# 4. 录制带 ANSI 彩色的命令行演示
+npx -y github:averycraftlab/readme-film terminal --cmd "npm test" --theme obsidian
+
+# 5. 安装为 Agent Skill（Claude Code / Cursor / Codex）
 npx skills add averycraftlab/readme-film
 ```
 
-## 快速开始
+---
 
-> **安装说明：** `readme-film` 暂未发布到 npm，目前直接 `npx readme-film …` 会 404。请先从 GitHub 运行：`npx -y github:averycraftlab/readme-film …`（命令和参数相同），或克隆仓库后使用 `node bin/readme-film.js`。发布到 npm 后即可直接使用 `npx readme-film`。
+## 为什么选择 `readme-film`？
 
+| 能力 | 手动录屏 | Screen Studio (macOS) | VHS (终端) | **`readme-film`** |
+| :--- | :---: | :---: | :---: | :---: |
+| 传入 URL 零配置自动出片 | ✗ | ✗ | ✗ | **✓** |
+| YAML 可复现 / CI 自动更新 | ✗ | ✗ | ✓（仅终端） | **✓（桌面 + 移动 + 终端）** |
+| 弹簧光标、双环波纹与镜头缩放 | ✗ | ✓ | ✗ | **✓** |
+| 毛玻璃 macOS 快捷键 HUD | ✗ | ✓ | ✗ | **✓** |
+| iPhone 钛金属真机框（`frame: mobile`） | ✗ | ✗ | ✗ | **✓** |
+| 自动控制 GitHub GIF 体积（`--max-mb`） | ✗ | 手动 | 手动 | **✓ 全自动** |
+| Linux / GitHub Actions 无头运行 | ✗ | ✗（仅 macOS） | ✓ | **✓** |
+| 开源协议 | 耗时间 | 付费软件 | MIT | **MIT 免费开源** |
 
-```bash
-# 录制网址、本地 HTML，或当前目录的 ./readme-film.yaml
-npx -y github:averycraftlab/readme-film record http://127.0.0.1:5173
+---
 
-# 根据 package.json / 项目结构生成分镜
-npx -y github:averycraftlab/readme-film init
+## 桌面端、移动端与终端演示
 
-# 录一段 CLI
-npx -y github:averycraftlab/readme-film terminal --cmd "npm test"
-```
+### iPhone 真机边框（`frame: mobile`，`390×844`）
 
-默认输出 `demo.gif`、`demo.mp4` 和 `poster.png`。
+<p align="center">
+  <img src="docs/assets/mobile-demo.gif" alt="readme-film 移动端演示" width="420" />
+</p>
 
-需要 Node 18+、`ffmpeg`，以及 Chromium（如果 Playwright 还没装浏览器，运行 `npx playwright install chromium`）。
+### 工作室终端录制（`type: terminal`）
 
-## 网页演示 + CLI 演示
+![readme-film 终端演示](docs/assets/cli-demo.gif)
 
-| 网页应用 | 命令行 |
-| --- | --- |
-| ![Lumen 网页演示](docs/assets/demo.gif) | ![Lumen CLI 演示](docs/assets/cli-demo.gif) |
-
-上面的画面来自仓库里的 [`examples/web`](examples/web) 和 [`examples/cli`](examples/cli)，由 `readme-film` 自己录出。
-
-## 主题
-
-`--theme midnight | aurora | paper | obsidian`
-
-| midnight | aurora | paper | obsidian |
-| --- | --- | --- | --- |
-| 深靛蓝工作室 | 青绿到紫罗兰的主视觉 | 暖色纸面 | 接近纯黑的产品片 |
-
-四种主题共用同一套窗口外框、光标、波纹和字幕。`hero-15s` 默认 aurora，终端成片默认 obsidian。
+---
 
 ## 分镜脚本
 
-用很短的 YAML / JSON 描述 10–15 秒演示，人和编程助手都能写。
+在项目根目录保存 `readme-film.yaml`，运行 `npx -y github:averycraftlab/readme-film` 即可确定性复现：
 
 ```yaml
 name: lumen-hero
 type: browser
 preset: hero-15s
-theme: aurora
+theme: mineral           # mineral | slate | obsidian | paper | midnight | aurora
+frame: window            # window | mobile | none
 url: ./index.html
-title: Lumen — Today
+title: Lumen Studio — Release v0.2.0
+width: 1120
+fps: 16
+maxMb: 3.5               # GitHub 智能 GIF 体积上限（默认 5 MB）
 steps:
-  - caption: Meet Lumen — a calmer today view
-  - click: "#new-task"
-  - type:
-      selector: "#new-task"
-      text: Film the README in one take
-  - click: "#add-task"
-  - zoom:
-      selector: "#task-list"
-      scale: 1.22
+  - caption: Meet Lumen — studio demos in one command
   - pause: 0.9
+  - click: "#tab-review"
+  - click: "#toggle-theme"
+  - caption: Spring cursor, keystroke HUD, zero editing
+  - hotkey: Meta+K       # 触发 ⌘K 并弹出毛玻璃键帽 HUD
+  - zoom:
+      selector: "#palette"
+      scale: 1.38
+      duration: 0.65
+  - type:
+      selector: "#palette-input"
+      text: Ship v0.2.0
+      delay: 42
+  - press: Enter         # 触发 Enter 并弹出 ↵ 键帽 HUD
   - zoom:
       scale: 1
-  - caption: One command. Studio output.
+      duration: 0.55
+  - caption: GIF < 3.5 MB · MP4 · 2x Poster — ready for GitHub
+  - pause: 1.3
 ```
-
-支持的步骤：`goto`、`wait`、`click`、`type`、`hover`、`scroll`、`zoom`、`caption`、`pause`、`run`。
-
-预设：`hero-15s`、`cli-quick`、`mobile-showcase`。
-
-## 命令行
-
-```text
-readme-film record <url-or-html>
-readme-film terminal --cmd "<command>"
-readme-film init
-```
-
-| 参数 | 作用 |
-| --- | --- |
-| `--theme` | `midnight`、`aurora`、`paper`、`obsidian` |
-| `--fps` | 采集帧率 |
-| `--width` | 画布宽度 |
-| `--format` | `gif`、`mp4` 或 `both` |
-| `--out` | 输出目录 |
-| `--script` | 分镜文件 |
-| `--caption` | 开场字幕 |
-| `--no-chrome` | 隐藏 macOS 窗口外框 |
-
-## Agent Skill
-
-```bash
-npx skills add averycraftlab/readme-film
-```
-
-Skill 会指导 Cursor、Claude Code、Codex 等编程助手：先看仓库，再写一段 10–15 秒的 `readme-film.yaml`，运行录制，检查 `poster.png`，最后把 GIF 嵌进 `README.md`。
 
 ## GitHub Action
 
 ```yaml
-- uses: averycraftlab/readme-film@v0.1.0
+- uses: averycraftlab/readme-film@v0.2.0
   with:
     script: readme-film.yaml
     out: docs/assets
-    theme: aurora
 ```
 
-这个 composite action 会安装 Chromium 和 ffmpeg，重新生成演示素材；如果缺少 `demo.gif` 或 `poster.png`，任务会失败。
+## 开源协议
 
-## 为什么看起来像成片
-
-- 按设备像素采集，再用 Lanczos 缩小，文字更利落
-- macOS 红绿灯、圆角窗口和柔和投影
-- 光标缓动、点击波纹，以及对准刚操作控件的镜头推进
-- 面向 GitHub 体积的调色 GIF，外加 H.264 MP4 和 2× 海报帧
-
-## 许可证
-
-MIT
+MIT © [Avery Craft Lab](https://github.com/averycraftlab)

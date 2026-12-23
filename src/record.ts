@@ -1,15 +1,21 @@
 import { existsSync } from "node:fs";
-import { readdir, rm, writeFile } from "node:fs/promises";
+import { readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Page } from "playwright";
-import { autoStoryboard, discoverPage } from "./auto.js";
+import { autoStoryboard, discoverPage, serializeStoryboardYaml } from "./auto.js";
 import { openPage, screenshotPage, selectorCenter } from "./capture/browser.js";
 import { serveTarget } from "./capture/server.js";
 import { outputLines, runCommand, terminalDocument, terminalInnerHtml, type TerminalLine } from "./capture/terminal.js";
-import { downscaleFrame, composeFrame } from "./render/compositor.js";
+import { composeFrame, downscaleFrame } from "./render/compositor.js";
 import { computeLayout } from "./render/layout.js";
-import { encodeGifFallback, encodeGifFfmpeg, encodeMp4, hasFfmpeg, writePoster } from "./encode/export.js";
+import {
+  encodeGifFallback,
+  encodeGifWithinBudget,
+  encodeMp4,
+  hasFfmpeg,
+  writePoster,
+} from "./encode/export.js";
 import { loadStoryboard } from "./storyboard/parse.js";
 import { applyPreset } from "./storyboard/presets.js";
 import { getTheme } from "./themes.js";
@@ -17,6 +23,7 @@ import type {
   CameraState,
   CaptionState,
   CursorState,
+  KeystrokeState,
   Layout,
   RecordOptions,
   RecordResult,
@@ -28,23 +35,25 @@ import type {
 import {
   FilmError,
   clamp,
-  easeInOutCubic,
   easeOutCubic,
   ensureDir,
   isHttpUrl,
   lerp,
   log,
   mulberry32,
+  quadBezier,
   resetDir,
   resolveFrom,
+  springEase,
+  toPlaywrightKey,
 } from "./util.js";
-import { stat } from "node:fs/promises";
 
 interface Visual {
   content: Buffer;
   cursor: CursorState;
   ripple: RippleState | null;
   caption: CaptionState | null;
+  keystroke: KeystrokeState | null;
   camera: CameraState;
 }
 
@@ -79,6 +88,7 @@ class FrameWriter {
       cursor: visual.cursor,
       ripple: visual.ripple,
       caption: visual.caption,
+      keystroke: visual.keystroke,
       camera: visual.camera,
     });
     const lo = await downscaleFrame(hi, this.layout);
@@ -102,7 +112,7 @@ class FrameWriter {
     await this.push(visual, posterBoost);
     const last = this.frames[this.frames.length - 1];
     if (!last) return;
-    const bytes = await import("node:fs/promises").then((fs) => fs.readFile(last));
+    const bytes = await readFile(last);
     for (let i = 1; i < count; i += 1) {
       const file = path.join(this.dir, `frame-${String(this.frames.length).padStart(4, "0")}.png`);
       await writeFile(file, bytes);
@@ -122,10 +132,13 @@ async function resolveBoard(options: RecordOptions, cwd: string): Promise<Storyb
   } else {
     board = {
       type: options.command ? "terminal" : "browser",
-      theme: options.theme ?? (options.command ? "obsidian" : "midnight"),
+      theme: options.theme ?? (options.command ? "obsidian" : "mineral"),
       width: options.width ?? 1120,
       fps: options.fps ?? 16,
       chrome: options.chrome ?? true,
+      frame: options.frame,
+      keystrokeHud: options.keystrokeHud ?? true,
+      maxMb: options.maxMb ?? 5,
       steps: [],
     };
   }
@@ -133,15 +146,28 @@ async function resolveBoard(options: RecordOptions, cwd: string): Promise<Storyb
   if (options.theme) board.theme = options.theme;
   if (options.fps) board.fps = options.fps;
   if (options.width) board.width = options.width;
+  if (options.frame) {
+    board.frame = options.frame;
+    if (options.frame === "none") board.chrome = false;
+    if (options.frame === "mobile" && !board.viewport) {
+      board.viewport = { width: 390, height: 844 };
+      if (!options.width && board.width === 1120) board.width = 720;
+    }
+  }
   if (options.chrome === false) board.chrome = false;
+  if (options.keystrokeHud !== undefined) board.keystrokeHud = options.keystrokeHud;
+  if (options.maxMb !== undefined) board.maxMb = options.maxMb;
   if (options.caption) board.caption = options.caption;
   if (options.command) board.type = "terminal";
   if (options.target && !board.url) board.url = options.target;
   board.fps = clamp(board.fps, 8, 30);
-  board.width = clamp(board.width, 640, 1600);
+  board.width = clamp(board.width, 540, 1600);
   return board;
 }
 
+/**
+ * Screen Studio-class curved quadratic bezier cursor motion with spring settle.
+ */
 async function animateCursor(
   writer: FrameWriter,
   visual: Visual,
@@ -149,22 +175,42 @@ async function animateCursor(
   fps: number,
 ): Promise<void> {
   const from = { x: visual.cursor.x, y: visual.cursor.y };
-  const dist = Math.hypot(to.x - from.x, to.y - from.y);
-  const seconds = clamp(0.28 + dist / 1400, 0.28, 0.62);
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 2) {
+    visual.cursor.visible = true;
+    visual.cursor.x = to.x;
+    visual.cursor.y = to.y;
+    return;
+  }
+
+  const seconds = clamp(0.28 + dist / 1450, 0.28, 0.62);
   const n = framesFor(seconds, fps);
+  // Perpendicular subtle arc control point (like natural wrist motion)
+  const midX = (from.x + to.x) / 2;
+  const midY = (from.y + to.y) / 2;
+  const bend = clamp(dist * 0.14, 12, 56) * (dx >= 0 ? -1 : 1);
+  const nx = -dy / dist;
+  const ny = dx / dist;
+  const control = { x: midX + nx * bend, y: midY + ny * bend };
+
   visual.cursor.visible = true;
   for (let i = 1; i <= n; i += 1) {
-    const t = easeInOutCubic(i / n);
-    visual.cursor.x = lerp(from.x, to.x, t);
-    visual.cursor.y = lerp(from.y, to.y, t);
+    const t = springEase(i / n, 0.86, 7.6);
+    const pt = quadBezier(from, control, to, t);
+    visual.cursor.x = pt.x;
+    visual.cursor.y = pt.y;
     await writer.push(visual);
   }
+  visual.cursor.x = to.x;
+  visual.cursor.y = to.y;
 }
 
 async function playRipple(writer: FrameWriter, visual: Visual, fps: number): Promise<void> {
-  const n = framesFor(0.34, fps);
-  visual.cursor.pressed = true;
+  const n = framesFor(0.36, fps);
   for (let i = 0; i < n; i += 1) {
+    visual.cursor.pressed = i < Math.max(2, Math.floor(n * 0.35));
     visual.ripple = {
       x: visual.cursor.x,
       y: visual.cursor.y,
@@ -201,6 +247,35 @@ async function fadeCaption(
   visual.caption = { ...next, opacity: 1 };
 }
 
+async function showKeystroke(
+  writer: FrameWriter,
+  visual: Visual,
+  keys: string[],
+  holdSeconds: number,
+  fps: number,
+  onTrigger?: () => Promise<void>,
+): Promise<void> {
+  const fadeIn = framesFor(0.14, fps);
+  for (let i = 1; i <= fadeIn; i += 1) {
+    visual.keystroke = { keys, opacity: i / fadeIn };
+    await writer.push(visual, 0.25);
+  }
+  visual.keystroke = { keys, opacity: 1 };
+  if (onTrigger) {
+    await onTrigger();
+  }
+  await writer.hold(visual, framesFor(Math.max(0.25, holdSeconds), fps), 0.35);
+  const fadeOut = framesFor(0.18, fps);
+  for (let i = 1; i <= fadeOut; i += 1) {
+    visual.keystroke = { keys, opacity: 1 - i / fadeOut };
+    await writer.push(visual);
+  }
+  visual.keystroke = null;
+}
+
+/**
+ * Spring-eased camera pan & zoom for crisp Screen Studio focus transitions.
+ */
 async function animateCamera(
   writer: FrameWriter,
   visual: Visual,
@@ -210,15 +285,19 @@ async function animateCamera(
 ): Promise<void> {
   const from = { ...visual.camera };
   const n = framesFor(seconds, fps);
+  const zoomingIn = target.scale > from.scale;
+  const damping = zoomingIn ? 0.78 : 0.88;
+  const freq = zoomingIn ? 7.0 : 6.8;
   for (let i = 1; i <= n; i += 1) {
-    const t = easeInOutCubic(i / n);
+    const t = springEase(i / n, damping, freq);
     visual.camera = {
-      scale: lerp(from.scale, target.scale, t),
+      scale: clamp(lerp(from.scale, target.scale, t), 1, 2.2),
       cx: lerp(from.cx, target.cx, t),
       cy: lerp(from.cy, target.cy, t),
     };
     await writer.push(visual, 0.2);
   }
+  visual.camera = { ...target };
 }
 
 async function refresh(page: Page, visual: Visual): Promise<void> {
@@ -232,6 +311,7 @@ async function runBrowserSteps(
   steps: Step[],
   fps: number,
   layout: Layout,
+  keystrokeHud: boolean,
 ): Promise<void> {
   for (const step of steps) {
     if (step.kind === "goto") {
@@ -244,356 +324,385 @@ async function runBrowserSteps(
       await refresh(page, visual);
       await writer.hold(visual, framesFor(Math.max(0.12, step.ms / 1000), fps));
     } else if (step.kind === "pause") {
-      await writer.hold(visual, framesFor(step.seconds, fps), visual.caption ? 0.5 : 0);
+      await refresh(page, visual);
+      await writer.hold(visual, framesFor(step.seconds, fps));
     } else if (step.kind === "caption") {
-      await fadeCaption(
-        writer,
-        visual,
-        { text: step.text, position: step.position, opacity: 1 },
-        fps,
-      );
-      if (step.duration) await writer.hold(visual, framesFor(step.duration, fps), 0.6);
+      await fadeCaption(writer, visual, { text: step.text, position: step.position, opacity: 1 }, fps);
+      if (step.duration) {
+        await writer.hold(visual, framesFor(step.duration, fps), 0.35);
+      }
     } else if (step.kind === "hideCaption") {
       await fadeCaption(writer, visual, null, fps);
-    } else if (step.kind === "hover" || step.kind === "click") {
-      const point = await selectorCenter(page, step.selector);
-      await animateCursor(writer, visual, point, fps);
-      if (step.kind === "hover") {
-        await page.locator(step.selector).first().hover();
+    } else if (step.kind === "hover") {
+      const pt = await selectorCenter(page, step.selector);
+      await animateCursor(writer, visual, pt, fps);
+      await page.mouse.move(pt.x, pt.y);
+      await page.waitForTimeout(60);
+      await refresh(page, visual);
+      await writer.hold(visual, framesFor(0.24, fps));
+    } else if (step.kind === "click") {
+      const pt = await selectorCenter(page, step.selector);
+      await animateCursor(writer, visual, pt, fps);
+      await page.mouse.move(pt.x, pt.y);
+      await page.mouse.click(pt.x, pt.y);
+      await page.waitForTimeout(90);
+      await refresh(page, visual);
+      await playRipple(writer, visual, fps);
+      await writer.hold(visual, framesFor(0.18, fps));
+    } else if (step.kind === "type") {
+      const pt = await selectorCenter(page, step.selector);
+      await animateCursor(writer, visual, pt, fps);
+      await page.mouse.click(pt.x, pt.y);
+      if (step.clear) {
+        await page.locator(step.selector).first().fill("");
+      }
+      const stride = Math.max(1, Math.round((1000 / fps) / Math.max(16, step.delay)));
+      for (let i = 0; i < step.text.length; i += 1) {
+        await page.keyboard.type(step.text[i] ?? "", { delay: 0 });
+        if ((i + 1) % stride === 0 || i === step.text.length - 1) {
+          await refresh(page, visual);
+          await writer.push(visual);
+        }
+      }
+      await writer.hold(visual, framesFor(0.25, fps));
+    } else if (step.kind === "hotkey") {
+      const combo = step.keys.map(toPlaywrightKey).join("+");
+      const fire = async () => {
+        await page.keyboard.press(combo);
+        await page.waitForTimeout(140);
         await refresh(page, visual);
-        await writer.hold(visual, framesFor(0.35, fps));
+      };
+      if (keystrokeHud) {
+        await showKeystroke(writer, visual, step.keys, step.hold ?? 0.75, fps, fire);
       } else {
-        await playRipple(writer, visual, fps);
-        await page.locator(step.selector).first().click({ timeout: 8000 });
+        await fire();
+        await writer.hold(visual, framesFor(step.hold ?? 0.55, fps));
+      }
+    } else if (step.kind === "press") {
+      const pwKey = toPlaywrightKey(step.key);
+      const fire = async () => {
+        await page.keyboard.press(pwKey);
         await page.waitForTimeout(120);
         await refresh(page, visual);
-        await writer.hold(visual, framesFor(0.38, fps), 0.25);
+      };
+      if (keystrokeHud) {
+        await showKeystroke(writer, visual, [step.key], step.hold ?? 0.55, fps, fire);
+      } else {
+        await fire();
+        await writer.hold(visual, framesFor(step.hold ?? 0.45, fps));
       }
-    } else if (step.kind === "type") {
-      const point = await selectorCenter(page, step.selector);
-      await animateCursor(writer, visual, point, fps);
-      await playRipple(writer, visual, fps);
-      const locator = page.locator(step.selector).first();
-      await locator.click();
-      if (step.clear) {
-        await locator.fill("");
-        await refresh(page, visual);
-      }
-      for (const char of step.text) {
-        await page.keyboard.type(char, { delay: 0 });
-        await refresh(page, visual);
-        const hold = Math.max(1, Math.round((step.delay / 1000) * fps));
-        await writer.hold(visual, hold);
-      }
-      await writer.hold(visual, framesFor(0.28, fps), 0.2);
     } else if (step.kind === "scroll") {
-      const n = framesFor(0.7, fps);
-      if (step.selector) {
-        await page.locator(step.selector).first().scrollIntoViewIfNeeded();
-      }
-      const start = await page.evaluate(() => window.scrollY);
-      for (let i = 1; i <= n; i += 1) {
-        const y = start + step.y * easeInOutCubic(i / n);
-        await page.evaluate((top) => window.scrollTo(0, top), y);
+      const n = framesFor(0.45, fps);
+      const delta = step.y / n;
+      for (let i = 0; i < n; i += 1) {
+        if (step.selector) {
+          await page.locator(step.selector).first().evaluate((el, d) => {
+            el.scrollTop += d;
+          }, delta);
+        } else {
+          await page.mouse.wheel(0, delta);
+        }
         await refresh(page, visual);
         await writer.push(visual);
       }
+      await writer.hold(visual, framesFor(0.25, fps));
     } else if (step.kind === "zoom") {
       let cx = step.x ?? layout.contentWidth / 2;
       let cy = step.y ?? layout.contentHeight / 2;
       if (step.selector) {
-        const point = await selectorCenter(page, step.selector);
-        cx = point.x;
-        cy = point.y;
-        await animateCursor(writer, visual, point, fps);
+        const pt = await selectorCenter(page, step.selector);
+        cx = pt.x;
+        cy = pt.y;
       }
-      await animateCamera(
-        writer,
-        visual,
-        { scale: Math.max(1, step.scale), cx, cy },
-        step.duration,
-        fps,
-      );
-      await writer.hold(visual, framesFor(0.35, fps), 0.3);
-    } else if (step.kind === "run") {
-      throw new FilmError("run steps belong in a terminal storyboard");
+      await refresh(page, visual);
+      await animateCamera(writer, visual, { scale: step.scale, cx, cy }, step.duration, fps);
     }
   }
 }
 
-async function renderTerminalPage(
-  page: Page,
-  theme: Theme,
-  layout: Layout,
-  title: string,
-  lines: TerminalLine[],
-  typed: string,
-  showCaret: boolean,
-  mounted: { current: boolean },
-): Promise<void> {
-  if (!mounted.current) {
-    const html = terminalDocument({
-      theme,
-      title,
-      width: layout.contentWidth,
-      height: layout.contentHeight,
-      lines,
-      prompt: "➜  ",
-      typed,
-      showCaret,
-    });
-    await page.setContent(html, { waitUntil: "domcontentloaded" });
-    mounted.current = true;
-    return;
-  }
-  const inner = terminalInnerHtml({ lines, prompt: "➜  ", typed, showCaret });
-  await page.evaluate((markup) => {
-    const wrap = document.querySelector(".wrap");
-    if (wrap) wrap.innerHTML = markup;
-  }, inner);
-}
-
-async function runTerminal(
+async function runTerminalSteps(
   page: Page,
   writer: FrameWriter,
   visual: Visual,
-  board: Storyboard,
-  commands: string[],
+  steps: Step[],
+  fps: number,
   cwd: string,
   theme: Theme,
-  layout: Layout,
+  quiet: boolean,
 ): Promise<void> {
-  const fps = board.fps;
-  const title = board.title ?? "zsh — readme-film";
   const lines: TerminalLine[] = [];
+  const prompt = "❯ ";
   const rand = mulberry32(42);
-  visual.cursor.visible = false;
-  visual.camera = { scale: 1, cx: layout.contentWidth / 2, cy: layout.contentHeight / 2 };
+  const esc = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-  const mounted = { current: false };
-  const paint = async (typed: string, caret: boolean) => {
-    await renderTerminalPage(page, theme, layout, title, lines, typed, caret, mounted);
+  const paint = async (typed = "", showCaret = true) => {
+    const html = terminalInnerHtml({ lines, prompt, typed, showCaret });
+    await page.evaluate((markup) => {
+      const root = document.querySelector(".wrap");
+      if (root) {
+        root.innerHTML = markup;
+        root.scrollTop = root.scrollHeight;
+      }
+    }, html);
     await refresh(page, visual);
   };
 
   await paint("", true);
   await writer.hold(visual, framesFor(0.45, fps));
 
-  if (board.caption) {
-    await fadeCaption(writer, visual, { text: board.caption, position: "bottom", opacity: 1 }, fps);
-  }
-
-  const typeAndRun = async (command: string) => {
-    let typed = "";
-    for (const char of command) {
-      typed += char;
-      await paint(typed, true);
-      const jitter = 0.028 + rand() * 0.04 + (char === " " ? 0.02 : 0);
-      await writer.hold(visual, framesFor(jitter, fps));
-    }
-    await paint(typed, false);
-    await writer.hold(visual, framesFor(0.22, fps));
-    lines.push({ html: `<span class="prompt">➜  </span>${typed.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}` });
-    const output = await runCommand(command, cwd);
-    lines.push(...outputLines(output, theme.terminal.fg));
-    await paint("", true);
-    await writer.hold(visual, framesFor(1.15, fps), 0.45);
-  };
-
-  const steps: Step[] = [
-    ...commands.map((command) => ({ kind: "run" as const, command })),
-    ...board.steps,
-  ];
-  if (!steps.some((step) => step.kind === "run")) {
-    throw new FilmError("Terminal mode needs --cmd or a storyboard run step");
-  }
-
   for (const step of steps) {
     if (step.kind === "caption") {
       await fadeCaption(writer, visual, { text: step.text, position: step.position, opacity: 1 }, fps);
+      if (step.duration) {
+        await writer.hold(visual, framesFor(step.duration, fps), 0.35);
+      }
     } else if (step.kind === "hideCaption") {
       await fadeCaption(writer, visual, null, fps);
     } else if (step.kind === "pause") {
-      await writer.hold(visual, framesFor(step.seconds, fps), 0.4);
+      await writer.hold(visual, framesFor(step.seconds, fps));
     } else if (step.kind === "wait") {
-      await writer.hold(visual, framesFor(step.ms / 1000, fps));
+      await writer.hold(visual, framesFor(Math.max(0.15, step.ms / 1000), fps));
     } else if (step.kind === "run") {
-      await typeAndRun(step.command);
-    }
-  }
-
-  await fadeCaption(writer, visual, null, fps);
-  await writer.hold(visual, framesFor(0.4, fps));
-}
-
-async function encodeOutputs(
-  framesDir: string,
-  frames: string[],
-  board: Storyboard,
-  options: RecordOptions,
-  outDir: string,
-  basename: string,
-  posterSource: string | undefined,
-): Promise<RecordResult> {
-  const format = options.format ?? "both";
-  const gifPath = path.join(outDir, `${basename}.gif`);
-  const mp4Path = path.join(outDir, `${basename}.mp4`);
-  const posterPath = path.join(outDir, basename === "demo" ? "poster.png" : `${basename}-poster.png`);
-  const ffmpeg = await hasFfmpeg();
-
-  if (format === "gif" || format === "both") {
-    if (ffmpeg) {
-      await encodeGifFfmpeg(framesDir, board.fps, Math.min(board.width, 1080), gifPath);
-      const info = await stat(gifPath);
-      if (info.size > 4.5 * 1024 * 1024) {
-        await encodeGifFfmpeg(framesDir, board.fps, 880, gifPath, 128);
+      const cmd = step.command;
+      const stride = Math.max(1, Math.ceil(cmd.length / 26));
+      for (let i = stride; i <= cmd.length; i += stride) {
+        await paint(cmd.slice(0, i), true);
+        await writer.push(visual);
       }
-    } else {
-      await encodeGifFallback(frames, Math.min(board.fps, 12), gifPath);
+      if (cmd.length % stride !== 0) {
+        await paint(cmd, true);
+        await writer.push(visual);
+      }
+      lines.push({ html: `<span class="prompt">${prompt}</span>${esc(cmd)}` });
+      await paint("", false);
+      await writer.hold(visual, framesFor(0.22, fps));
+
+      log(`  $ ${cmd}`, quiet);
+      const output = await runCommand(cmd, cwd);
+      const out = outputLines(output, theme.terminal.fg);
+      const batch = Math.max(1, Math.ceil(out.length / 18));
+      for (let i = 0; i < out.length; i += batch) {
+        for (const line of out.slice(i, i + batch)) {
+          lines.push(line);
+        }
+        await paint("", true);
+        await writer.push(visual, 0.3);
+        if (rand() > 0.7) {
+          await writer.push(visual);
+        }
+      }
+      await writer.hold(visual, framesFor(0.55, fps), 0.35);
     }
   }
-
-  let mp4: string | undefined;
-  if (format === "mp4" || format === "both") {
-    if (!ffmpeg) {
-      throw new FilmError("MP4 export needs ffmpeg on PATH. Install ffmpeg or pass --format gif.");
-    }
-    await encodeMp4(framesDir, board.fps, mp4Path);
-    mp4 = mp4Path;
-  }
-
-  const posterFrame = posterSource ?? frames[Math.floor(frames.length * 0.4)] ?? frames[0];
-  if (!posterFrame) throw new FilmError("No frames were captured");
-  await writePoster(posterFrame, posterPath);
-
-  return {
-    gif: format === "mp4" ? undefined : gifPath,
-    mp4,
-    poster: posterPath,
-    frames: frames.length,
-    durationMs: Math.round((frames.length / board.fps) * 1000),
-    outDir,
-  };
 }
 
 export async function record(options: RecordOptions = {}): Promise<RecordResult> {
   const cwd = options.cwd ?? process.cwd();
+  const quiet = Boolean(options.quiet);
   const board = await resolveBoard(options, cwd);
   const theme = getTheme(board.theme);
-  const mobile = board.preset === "mobile-showcase" || Boolean(board.viewport && board.viewport.width <= 430);
+  const mobile = board.frame === "mobile" || board.preset === "mobile-showcase";
   const layout = computeLayout({
     width: board.width,
     chrome: board.chrome,
+    frame: board.frame,
     kind: board.type,
     mobile,
     viewport: board.viewport,
     scale: 2,
   });
+
   const outDir = resolveFrom(cwd, options.outDir ?? ".");
   const basename = options.basename ?? "demo";
+  const format = options.format ?? "both";
   await ensureDir(outDir);
-  const framesDir = path.join(os.tmpdir(), `readme-film-${basename}-${Date.now()}`);
-  await resetDir(framesDir);
 
-  const session = await openPage({
-    width: layout.contentWidth,
-    height: layout.contentHeight,
-    scale: layout.scale,
-  });
+  const tmpDir = path.join(os.tmpdir(), `readme-film-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+  await resetDir(tmpDir);
 
-  let closer: (() => Promise<void>) | undefined;
+  let stopServer: (() => Promise<void>) | undefined;
+  let storyboardPath: string | undefined;
+
   try {
-    log(`readme-film  ·  ${board.type}  ·  ${theme.name}  ·  ${board.fps} fps`, options.quiet);
-    const visual: Visual = {
-      content: Buffer.alloc(0),
-      cursor: {
-        x: layout.contentWidth * 0.72,
-        y: layout.contentHeight * 0.78,
-        visible: board.type === "browser",
-        pressed: false,
-      },
-      ripple: null,
-      caption: null,
-      camera: { scale: 1, cx: layout.contentWidth / 2, cy: layout.contentHeight / 2 },
-    };
-    const writer = new FrameWriter(
-      framesDir,
-      layout,
-      theme,
-      board.chrome,
-      board.title ?? (board.type === "terminal" ? "zsh — readme-film" : "readme-film"),
-      board.type,
-      mobile,
-    );
+    const session = await openPage({
+      width: layout.contentWidth,
+      height: layout.contentHeight,
+      scale: layout.scale,
+    });
 
-    if (board.type === "terminal") {
-      const commands = options.command ? [options.command] : [];
-      await runTerminal(session.page, writer, visual, board, commands, cwd, theme, layout);
-    } else {
-      const target = board.url ?? options.target;
-      if (!target) {
-        throw new FilmError("Pass a URL or HTML file, or set url in readme-film.yaml");
-      }
-      const storyboardDir = board.sourcePath ? path.dirname(path.resolve(cwd, board.sourcePath)) : cwd;
-      let pageUrl = target;
-      if (!isHttpUrl(target)) {
-        const localTarget = path.isAbsolute(target)
-          ? target
-          : [path.resolve(storyboardDir, target), path.resolve(cwd, target)].find((candidate) =>
-              existsSync(candidate),
-            ) ?? path.resolve(cwd, target);
-        const served = await serveTarget(localTarget, cwd);
-        closer = served.close;
-        pageUrl = served.url;
-      }
-      await session.page.goto(pageUrl, { waitUntil: "domcontentloaded" });
-      await session.page.waitForTimeout(220);
-      const pageTitle = await session.page.title();
-      const title = board.title ?? (pageTitle || target);
-      writer.setTitle(title);
-      await refresh(session.page, visual);
+    try {
+      const writer = new FrameWriter(
+        tmpDir,
+        layout,
+        theme,
+        board.chrome,
+        board.title ?? board.name ?? "readme-film",
+        board.type,
+        mobile,
+      );
 
-      let steps = board.steps;
-      if (steps.length === 0) {
-        const discovered = await discoverPage(session.page);
-        steps = autoStoryboard(discovered, board.caption);
-        log(`auto-demo  ·  ${discovered.heading}`, options.quiet);
-      } else if (board.caption) {
-        steps = [{ kind: "caption", text: board.caption, position: "bottom" }, ...steps];
+      const visual: Visual = {
+        content: Buffer.alloc(0),
+        cursor: { x: layout.contentWidth * 0.78, y: layout.contentHeight * 0.74, visible: false, pressed: false },
+        ripple: null,
+        caption: null,
+        keystroke: null,
+        camera: { scale: 1, cx: layout.contentWidth / 2, cy: layout.contentHeight / 2 },
+      };
+
+      if (board.type === "terminal") {
+        const html = terminalDocument({
+          theme,
+          title: board.title ?? board.name ?? "terminal",
+          width: layout.contentWidth,
+          height: layout.contentHeight,
+          lines: [],
+          prompt: "❯ ",
+          typed: "",
+          showCaret: true,
+        });
+        await session.page.setContent(html, { waitUntil: "load" });
+        const steps: Step[] =
+          board.steps.length > 0
+            ? board.steps
+            : [
+                ...(board.caption ? [{ kind: "caption" as const, text: board.caption, position: "bottom" as const }] : []),
+                { kind: "run", command: options.command ?? "echo 'Pass --cmd to record a CLI command'" },
+                { kind: "pause", seconds: 1.2 },
+              ];
+        log(`Recording terminal demo (${board.theme}, ${layout.canvasWidth}x${layout.canvasHeight} @ ${board.fps}fps)...`, quiet);
+        await runTerminalSteps(session.page, writer, visual, steps, board.fps, cwd, theme, quiet);
+      } else {
+        const rawTarget = board.url ?? options.target;
+        if (!rawTarget) {
+          throw new FilmError("No target URL, HTML file, or storyboard url provided.");
+        }
+        const baseDir = board.sourcePath ? path.dirname(board.sourcePath) : cwd;
+        let url = rawTarget;
+        if (!isHttpUrl(rawTarget) && !rawTarget.startsWith("file://")) {
+          const resolved = resolveFrom(baseDir, rawTarget);
+          if (!existsSync(resolved)) {
+            throw new FilmError(`Target file does not exist: ${resolved}`);
+          }
+          const server = await serveTarget(resolved, baseDir);
+          url = server.url;
+          stopServer = server.close;
+        }
+        log(`Opening ${url}...`, quiet);
+        await session.page.goto(url, { waitUntil: "networkidle" }).catch(async () => {
+          await session.page.goto(url, { waitUntil: "domcontentloaded" });
+        });
+        await session.page.waitForTimeout(260);
+        const pageTitle = await session.page.title();
+        if (!board.title && pageTitle) {
+          writer.setTitle(pageTitle);
+          board.title = pageTitle;
+        }
+        await refresh(session.page, visual);
+        await writer.hold(visual, framesFor(0.45, board.fps));
+
+        const isAutoMode = Boolean(options.auto) || board.steps.length === 0;
+        let steps = board.steps;
+        if (isAutoMode) {
+          const discovered = await discoverPage(session.page);
+          steps = autoStoryboard(discovered, board.caption);
+          board.steps = steps;
+          if (!board.name && discovered.heading) {
+            board.name = discovered.heading
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-|-$/g, "")
+              .slice(0, 32) || "auto-demo";
+          }
+          if (options.saveStoryboard !== false && !options.script) {
+            const candidate = path.join(outDir, "readme-film.yaml");
+            if (!existsSync(candidate) || options.force) {
+              await writeFile(candidate, serializeStoryboardYaml(board), "utf8");
+              storyboardPath = candidate;
+              log(`Saved editable storyboard → ${path.relative(cwd, candidate) || "readme-film.yaml"}`, quiet);
+            }
+          }
+        } else if (board.caption && steps[0]?.kind !== "caption") {
+          steps = [{ kind: "caption", text: board.caption, position: "bottom" }, ...steps];
+        }
+
+        log(
+          `Recording browser demo (${board.theme}${mobile ? ", mobile" : ""}, ${layout.canvasWidth}x${layout.canvasHeight} @ ${board.fps}fps)...`,
+          quiet,
+        );
+        await runBrowserSteps(
+          session.page,
+          writer,
+          visual,
+          steps,
+          board.fps,
+          layout,
+          board.keystrokeHud !== false,
+        );
       }
 
-      if (steps[0]?.kind !== "goto") {
-        await writer.hold(visual, framesFor(0.4, board.fps));
+      const posterPath = path.join(outDir, basename === "demo" ? "poster.png" : `${basename}-poster.png`);
+      const posterInput = writer.posterSource ?? writer.frames[Math.floor(writer.frames.length * 0.7)];
+      if (!posterInput) {
+        throw new FilmError("No frames were captured.");
       }
-      await runBrowserSteps(session.page, writer, visual, steps, board.fps, layout);
-      if (visual.caption) await fadeCaption(writer, visual, null, board.fps);
-      await writer.hold(visual, framesFor(0.35, board.fps));
+      await writePoster(posterInput, posterPath);
+
+      const ffmpegOk = await hasFfmpeg();
+      let gifPath: string | undefined;
+      let mp4Path: string | undefined;
+      let gifBytes: number | undefined;
+      const maxMb = board.maxMb ?? 5;
+
+      if (format === "gif" || format === "both") {
+        gifPath = path.join(outDir, `${basename}.gif`);
+        if (ffmpegOk) {
+          const budget = await encodeGifWithinBudget(tmpDir, board.fps, layout.canvasWidth, gifPath, maxMb);
+          gifBytes = budget.bytes;
+          if (budget.attempts > 1) {
+            log(
+              `  Auto-tuned GIF to fit ${maxMb} MB budget (${(budget.bytes / (1024 * 1024)).toFixed(2)} MB @ ${budget.width}px, ${budget.fps}fps, ${budget.colors} colors)`,
+              quiet,
+            );
+          }
+        } else {
+          await encodeGifFallback(writer.frames, board.fps, gifPath);
+          gifBytes = (await stat(gifPath)).size;
+        }
+      }
+
+      if (format === "mp4" || format === "both") {
+        if (ffmpegOk) {
+          mp4Path = path.join(outDir, `${basename}.mp4`);
+          await encodeMp4(tmpDir, board.fps, mp4Path);
+        } else if (format === "mp4") {
+          throw new FilmError("ffmpeg is required for --format mp4. Install ffmpeg or use --format gif.");
+        } else {
+          log("ffmpeg not found — exported GIF and poster only.", quiet);
+        }
+      }
+
+      const primaryAsset = gifPath ?? mp4Path ?? posterPath;
+      const relAsset = path.relative(cwd, primaryAsset).replaceAll("\\", "/") || path.basename(primaryAsset);
+      const altText = board.title ?? board.name ?? "Demo";
+      const markdown = `![${altText}](${relAsset.startsWith(".") ? relAsset : `./${relAsset}`})`;
+
+      return {
+        gif: gifPath,
+        mp4: mp4Path,
+        poster: posterPath,
+        storyboardPath,
+        gifBytes,
+        markdown,
+        frames: writer.frames.length,
+        durationMs: Math.round((writer.frames.length / board.fps) * 1000),
+        outDir,
+      };
+    } finally {
+      await session.close();
     }
-
-    const result = await encodeOutputs(
-      framesDir,
-      writer.frames,
-      board,
-      options,
-      outDir,
-      basename,
-      writer.posterSource,
-    );
-    log(
-      `wrote  ${[result.gif, result.mp4, result.poster].filter(Boolean).join("  ")}  (${result.frames} frames)`,
-      options.quiet,
-    );
-    return result;
   } finally {
-    await session.close();
-    if (closer) await closer();
-    if (!process.env.README_FILM_KEEP_FRAMES) {
-      await rm(framesDir, { recursive: true, force: true });
-    }
+    if (stopServer) await stopServer();
+    await rm(tmpDir, { recursive: true, force: true });
   }
-}
-
-export async function listFrameFiles(dir: string): Promise<string[]> {
-  const names = (await readdir(dir)).filter((name) => name.startsWith("frame-") && name.endsWith(".png")).sort();
-  return names.map((name) => path.join(dir, name));
 }
