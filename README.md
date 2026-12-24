@@ -1,153 +1,197 @@
+<div align="center">
+
 # readme-film
 
-**Turn any web app, mobile UI, or CLI into a 15-second studio README demo — in one command.**
+**Screen Studio-grade README demos from one command or GitHub Action — never goes stale.**
 
-![readme-film hero demo](docs/assets/demo.gif)
+[![CI](https://github.com/averycraftlab/readme-film/actions/workflows/ci.yml/badge.svg)](https://github.com/averycraftlab/readme-film/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/averycraftlab/readme-film?color=0ea5e9)](https://github.com/averycraftlab/readme-film/releases/tag/v0.3.0)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![Studio Playground](https://img.shields.io/badge/playground-live-10b981)](https://averycraftlab.github.io/readme-film/)
 
-<p align="center">
-  <strong>Showcase:</strong> <a href="https://averycraftlab.github.io/readme-film/">averycraftlab.github.io/readme-film</a> ·
-  <strong>Pairs with:</strong> <a href="https://github.com/averycraftlab/og-atelier">og-atelier</a> (studio Open Graph &amp; GitHub social cards) ·
-  Part of <a href="https://github.com/averycraftlab">Avery Craft Lab</a>
-</p>
+[Interactive Playground](https://averycraftlab.github.io/readme-film/) · [GitHub Action](#2-6-line-github-action-never-goes-stale) · [Dual-Theme Embed](#3-dual-theme-picture-auto-embed) · [中文文档](./README.zh-CN.md)
 
-<p align="center">
-  <a href="README.zh-CN.md">简体中文</a> ·
-  <a href="#zero-config-quick-start">Quick start</a> ·
-  <a href="#why-readme-film">Comparison</a> ·
-  <a href="#desktop-mobile--cli">Demos</a> ·
-  <a href="#storyboard">Storyboard</a> ·
-  <a href="#github-action">GitHub Action</a>
-</p>
+<br />
 
-Recording a great README GIF by hand means re-shooting clicks, faking zooms in an editor, adding keycap overlays, and fighting GitHub's file-size limit. **`readme-film`** automates the entire studio pass from a single command or declarative YAML:
+![readme-film v0.3.0 hero demo](./docs/assets/demo.gif)
 
-- **Zero-config magic** — point it at any URL or local HTML file; it inspects interactive elements, synthesizes a 10–15s storyboard, records the film, saves an editable `readme-film.yaml`, and prints a ready-to-paste Markdown snippet.
-- **Screen Studio-class motion** — curved spring-physics cursor arcs, crisp macOS pointer with dual-ring click ripples, and spring-eased camera zoom-on-action.
-- **Frosted-glass Keystroke HUD** — `hotkey: Meta+K` and `press: Enter` render tactile macOS keycap pills (`⌘ K`, `↵`) in the lower corner.
-- **Desktop, iPhone Mobile & CLI** — macOS window chrome, `frame: mobile` iPhone titanium bezel (`390×844`), and ANSI terminal recording from the same pipeline.
-- **Smart GitHub size budget (`--max-mb`)** — two-pass `ffmpeg` palette encoder automatically tunes FPS, colors, and scale until your GIF fits cleanly under budget (default `5 MB`).
-- **Art-directed studio backdrops** — `mineral`, `slate`, `obsidian`, `paper`, `midnight`, and `aurora` with two-layer ambient + contact shadows.
+</div>
 
 ---
 
-## Zero-Config Quick Start
+Every open-source README needs a crisp 15-second demo — and every manual screen recording goes stale two weeks later.
 
-> **Install note:** `readme-film` is not published to npm yet, so run it directly from GitHub with `npx -y github:averycraftlab/readme-film`.
+**`readme-film`** turns any web app, local HTML page, or CLI command into a polished studio demo with **Screen Studio-style auto-zoom**, **feathered focus spotlight**, **curved spring cursor + click ripples**, **frosted-glass keystroke HUD**, **light + dark `<picture>` recording**, and a **drop-in GitHub Action** that re-records on every push or release.
+
+---
+
+## Three fastest ways to use it
+
+### 1. One-command CLI (zero config)
 
 ```bash
-# 1. Check your environment (Node.js, Playwright Chromium, ffmpeg)
-npx -y github:averycraftlab/readme-film doctor
+npx -y github:averycraftlab/readme-film https://your-app.com --auto-zoom --spotlight --embed
+```
 
-# 2. Film any URL or local HTML file — zero YAML required
-npx -y github:averycraftlab/readme-film https://your-app.com
+Auto-discovers interactive elements, records a smooth studio walkthrough, keeps the GIF under your GitHub size budget, saves an editable `readme-film.yaml`, and prints the ready-to-paste README snippet.
 
-# 3. Film a mobile web app inside an iPhone bezel
-npx -y github:averycraftlab/readme-film https://your-app.com --frame mobile --theme paper
+### 2. 6-line GitHub Action (never goes stale)
 
-# 4. Film a CLI command with ANSI colors
-npx -y github:averycraftlab/readme-film terminal --cmd "npm test" --theme obsidian
+Add `.github/workflows/readme-film.yml` to keep your README demo automatically up to date on every push or release:
 
-# 5. Install as an Agent Skill (Claude Code / Cursor / Codex)
+```yaml
+- uses: averycraftlab/readme-film@v1
+  with:
+    url: https://your-app.com # or config: readme-film.yaml
+    out: docs/assets/demo.gif
+    auto-zoom: "true"
+    commit: "true"
+```
+
+<details>
+<summary>Full workflow example &amp; Action inputs / outputs</summary>
+
+```yaml
+name: Update README Demo
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: averycraftlab/readme-film@v1
+        id: film
+        with:
+          config: readme-film.yaml
+          out: docs/assets/demo.gif
+          formats: gif,mp4,webm
+          frame: macos
+          theme: auto
+          dual-theme: "true"
+          auto-zoom: "true"
+          spotlight: "true"
+          max-mb: "4.5"
+          commit: "true"
+          commit-message: "chore(demo): update README demo via readme-film"
+```
+
+**Outputs:** `gif-path`, `mp4-path`, `webm-path`, `size-kb`, `embed-markdown`.
+
+</details>
+
+### 3. Dual-Theme `<picture>` Auto-Embed
+
+Record both light (`prefers-color-scheme: light`) and dark (`prefers-color-scheme: dark`) passes in a single run and emit GitHub's native theme-aware `<picture>` tag:
+
+```bash
+npx -y github:averycraftlab/readme-film https://your-app.com --dual-theme --auto-zoom --embed
+```
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/demo-dark.gif" />
+  <source media="(prefers-color-scheme: light)" srcset="./docs/assets/demo-light.gif" />
+  <img alt="My App Demo" src="./docs/assets/demo-light.gif" />
+</picture>
+```
+
+---
+
+## How `readme-film` compares
+
+| Capability | **readme-film** | Screen Studio | VHS | OBS / Manual |
+| --- | :---: | :---: | :---: | :---: |
+| Web apps, mobile web &amp; terminal CLI | **Yes** | Web/Desktop | CLI only | Manual |
+| Auto-zoom &amp; focus spotlight | **Yes (scriptable)** | Yes (GUI) | No | No |
+| Drop-in GitHub Action (CI auto-update) | **Yes (`@v1`)** | No | Manual setup | No |
+| Dual-theme light/dark `<picture>` export | **Yes (1 flag)** | No | No | Record twice |
+| Multi-format GIF + MP4 + WebM + 2x Poster | **Yes** | MP4/GIF | GIF/MP4/WebM | Manual |
+| Smart GitHub GIF size budget (`--max-mb`) | **Yes (auto-tuned)** | Manual | Manual | Manual |
+| Headless Linux / macOS / CI friendly | **Yes (MIT)** | macOS paid app | Yes | Desktop only |
+
+---
+
+## Showcase
+
+| Mobile Web (`--frame mobile`) | Terminal CLI (`terminal --cmd`) |
+| :---: | :---: |
+| ![Mobile bezel demo](./docs/assets/mobile-demo.gif) | ![Terminal CLI demo](./docs/assets/cli-demo.gif) |
+
+Try the [Interactive Storyboard &amp; GitHub Action Playground →](https://averycraftlab.github.io/readme-film/)
+
+---
+
+## Storyboard YAML (`readme-film.yaml`)
+
+```yaml
+name: product-hero
+url: ./index.html
+title: Lumen Studio — Release v0.3.0
+frame: macos        # macos | browser | mobile | minimal
+theme: auto         # auto | mineral | obsidian | slate | paper | midnight | aurora
+dualTheme: false
+formats: [gif, mp4, webm]
+maxMb: 3.5
+camera:
+  autoZoom: true    # smooth spring zoom on clicks & typing
+  zoomScale: 1.36
+  spotlight: true   # soft feathered vignette around focused element
+  holdSeconds: 0.4
+steps:
+  - caption: "Screen Studio-grade README demos in one command"
+  - pause: 0.8
+  - click: "#tab-review"
+  - hotkey: Meta+K
+  - zoom:
+      selector: "#palette"
+      scale: 1.42
+      spotlight: true
+      duration: 0.6
+  - type:
+      selector: "#palette-input"
+      text: "Ship v0.3.0"
+      zoom: false
+  - press: Enter
+  - zoom:
+      scale: 1
+      duration: 0.5
+```
+
+---
+
+## CLI Reference
+
+| Flag | Description |
+| --- | --- |
+| `--auto-zoom` / `--no-auto-zoom` | Smooth Screen Studio camera zoom on clicks &amp; typing |
+| `--zoom-scale <n>` | Zoom factor between `1.05` and `2.2` (default `1.36`) |
+| `--spotlight` / `--no-spotlight` | Subtle feathered vignette outside the focused target |
+| `--dual-theme` | Record light + dark passes &amp; emit GitHub `<picture>` embed |
+| `--format <gif,mp4,webm>` | Comma-separated output formats (default `gif,mp4`) |
+| `--embed` | Print ready-to-paste Markdown / `<picture>` snippet |
+| `--frame <macos|browser|mobile|minimal>` | Window bezel style |
+| `--theme <auto|mineral|obsidian|slate|paper|midnight|aurora>` | Studio backdrop preset |
+| `--max-mb <n>` | Auto-tune GIF palette/fps/width to fit under `n` MB |
+| `--out <dir-or-file>` | Output directory or file path (e.g. `docs/assets/demo.gif`) |
+| `readme-film doctor` | Check Node.js, Playwright Chromium, and `ffmpeg` |
+
+---
+
+## Agent Skill
+
+Give your coding agent studio README demo recording superpowers:
+
+```bash
 npx skills add averycraftlab/readme-film
 ```
 
-Zero-config mode exports `demo.gif`, `demo.mp4`, `poster.png`, and an editable `readme-film.yaml` so you can tweak timing or selectors and re-run in seconds.
-
 ---
-
-## Why `readme-film`?
-
-| Capability | Manual Screen Recording | Screen Studio (macOS) | VHS (CLI) | **`readme-film`** |
-| :--- | :---: | :---: | :---: | :---: |
-| One-command zero-config from URL | ✗ | ✗ | ✗ | **✓** |
-| Deterministic & CI-reproducible (YAML) | ✗ | ✗ | ✓ (CLI only) | **✓ (Web + Mobile + CLI)** |
-| Spring cursor, ripples & camera zoom | ✗ | ✓ | ✗ | **✓** |
-| Frosted-glass macOS Keystroke HUD | ✗ | ✓ | ✗ | **✓** |
-| iPhone bezel frame (`frame: mobile`) | ✗ | ✗ | ✗ | **✓** |
-| Auto GitHub GIF size budget (`--max-mb`) | ✗ | Manual | Manual | **✓ Automatic** |
-| Runs headless on Linux / GitHub Actions | ✗ | ✗ (macOS only) | ✓ | **✓** |
-| Price & license | Time | Paid app | MIT | **MIT / Free** |
-
----
-
-## Desktop, Mobile & CLI
-
-### Mobile Device Frame (`frame: mobile`, `390×844`)
-
-<p align="center">
-  <img src="docs/assets/mobile-demo.gif" alt="readme-film mobile demo" width="420" />
-</p>
-
-### Studio Terminal Recorder (`type: terminal`)
-
-![readme-film CLI demo](docs/assets/cli-demo.gif)
-
----
-
-## Storyboard
-
-Save `readme-film.yaml` in your repo and run `npx -y github:averycraftlab/readme-film` with no arguments:
-
-```yaml
-name: lumen-hero
-type: browser
-preset: hero-15s
-theme: mineral           # mineral | slate | obsidian | paper | midnight | aurora
-frame: window            # window | mobile | none
-url: ./index.html
-title: Lumen Studio — Release v0.2.0
-width: 1120
-fps: 16
-maxMb: 3.5               # Smart GitHub GIF budget (default 5)
-steps:
-  - caption: Meet Lumen — studio demos in one command
-  - pause: 0.9
-  - click: "#tab-review"
-  - click: "#toggle-theme"
-  - caption: Spring cursor, keystroke HUD, zero editing
-  - hotkey: Meta+K       # Fires ⌘K + displays frosted-glass keycap HUD
-  - zoom:
-      selector: "#palette"
-      scale: 1.38
-      duration: 0.65
-  - type:
-      selector: "#palette-input"
-      text: Ship v0.2.0
-      delay: 42
-  - press: Enter         # Fires Enter + displays ↵ keycap HUD
-  - zoom:
-      scale: 1
-      duration: 0.55
-  - caption: GIF < 3.5 MB · MP4 · 2x Poster — ready for GitHub
-  - pause: 1.3
-```
-
-### CLI Reference
-
-```text
-readme-film <url-or-html>           Zero-config magic: auto-storyboard + record + save YAML
-readme-film auto <url-or-html>      Explicit zero-config mode
-readme-film                         Record using ./readme-film.yaml
-readme-film record <url-or-html>    Capture a browser walkthrough
-readme-film terminal --cmd "<cmd>"  Capture a studio terminal session
-readme-film doctor                  Check Node.js, Playwright Chromium, and ffmpeg
-readme-film init                    Scaffold readme-film.yaml
-```
-
-Key flags: `--theme`, `--frame <window|mobile|none>`, `--max-mb <n>`, `--fps <n>`, `--width <px>`, `--format <gif|mp4|both>`, `--out <dir>`, `--basename <name>`, `--script <file>`, `--preset <hero-15s|cli-quick|mobile-showcase>`, `--no-hud`, `--no-chrome`.
-
----
-
-## GitHub Action
-
-Refresh your README demo automatically on every release or UI PR:
-
-```yaml
-- uses: averycraftlab/readme-film@v0.2.0
-  with:
-    script: readme-film.yaml
-    out: docs/assets
-```
 
 ## License
 

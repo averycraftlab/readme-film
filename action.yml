@@ -1,64 +1,186 @@
-name: readme-film
-description: Regenerate a studio README demo GIF, MP4, and poster from a storyboard.
-author: wei
+name: "readme-film — Studio README Demo Recorder"
+description: "Record Screen Studio-grade README demos (auto-zoom, spotlight, dual-theme, GIF/MP4/WebM) and keep them fresh on every push or release."
+author: "Avery Craft Lab"
+
 branding:
-  icon: film
-  color: purple
+  icon: "film"
+  color: "blue"
+
 inputs:
-  script:
-    description: Path to readme-film.yaml or readme-film.json
+  url:
+    description: "Target URL or local HTML file to record (optional if config is provided)"
     required: false
-    default: readme-film.yaml
-  target:
-    description: URL or HTML file to record when no storyboard URL is set
+    default: ""
+  config:
+    description: "Path to storyboard YAML or JSON file (e.g. readme-film.yaml)"
     required: false
     default: ""
   out:
-    description: Output directory for demo.gif, demo.mp4, and poster.png
+    description: "Output file path (e.g. docs/assets/demo.gif) or output directory"
     required: false
-    default: docs/assets
+    default: "docs/assets/demo.gif"
+  formats:
+    description: "Comma-separated output formats: gif, mp4, webm"
+    required: false
+    default: "gif"
+  frame:
+    description: "Window bezel style: macos, browser, window, mobile, minimal, none"
+    required: false
+    default: "macos"
   theme:
-    description: midnight, aurora, paper, or obsidian
+    description: "Studio backdrop theme: auto, mineral, obsidian, slate, paper, midnight, aurora"
     required: false
-    default: aurora
-  format:
-    description: gif, mp4, or both
+    default: "auto"
+  dual-theme:
+    description: "Record both light and dark passes and output a GitHub <picture> embed snippet"
     required: false
-    default: both
+    default: "false"
+  auto-zoom:
+    description: "Enable Screen Studio-style auto-zoom on clicks and typing"
+    required: false
+    default: "true"
+  spotlight:
+    description: "Enable subtle focus spotlight vignette around zoomed targets"
+    required: false
+    default: "false"
+  max-mb:
+    description: "Maximum GIF size budget in MB for fast GitHub README loading"
+    required: false
+    default: "4.5"
+  commit:
+    description: "Automatically commit and push updated demo assets when files change"
+    required: false
+    default: "false"
+  commit-message:
+    description: "Commit message used when commit is true"
+    required: false
+    default: "chore(demo): update README demo via readme-film"
+  node-version:
+    description: "Node.js version to use on the runner"
+    required: false
+    default: "20"
+
+outputs:
+  gif-path:
+    description: "Relative path to the generated GIF (light variant when dual-theme is true)"
+    value: ${{ steps.record.outputs.gif-path }}
+  mp4-path:
+    description: "Relative path to the generated MP4 (if requested in formats)"
+    value: ${{ steps.record.outputs.mp4-path }}
+  webm-path:
+    description: "Relative path to the generated WebM (if requested in formats)"
+    value: ${{ steps.record.outputs.webm-path }}
+  size-kb:
+    description: "Size of the generated GIF in kilobytes"
+    value: ${{ steps.record.outputs.size-kb }}
+  embed-markdown:
+    description: "Ready-to-paste GitHub README Markdown or <picture> embed snippet"
+    value: ${{ steps.record.outputs.embed-markdown }}
+
 runs:
-  using: composite
+  using: "composite"
   steps:
-    - name: Setup Node
+    - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
-        node-version: "20"
-    - name: Install ffmpeg
+        node-version: ${{ inputs.node-version }}
+
+    - name: Ensure ffmpeg is installed
       shell: bash
       run: |
         if ! command -v ffmpeg >/dev/null 2>&1; then
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          if command -v apt-get >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          elif command -v brew >/dev/null 2>&1; then
+            brew install ffmpeg
+          else
+            echo "::warning::ffmpeg not found; falling back to pure-JS GIF encoder"
+          fi
         fi
-    - name: Install readme-film
-      shell: bash
-      run: npm install --no-save readme-film playwright
-    - name: Install Chromium
-      shell: bash
-      run: npx playwright install --with-deps chromium
-    - name: Record README demo
+
+    - name: Install readme-film runtime
       shell: bash
       run: |
-        args=(--script "${{ inputs.script }}" --out "${{ inputs.out }}" --theme "${{ inputs.theme }}" --format "${{ inputs.format }}")
-        if [ -n "${{ inputs.target }}" ]; then
-          npx readme-film record "${{ inputs.target }}" "${args[@]}"
+        ACTION_DIR="${{ github.action_path }}"
+        if [ ! -d "$ACTION_DIR/node_modules" ] || [ ! -f "$ACTION_DIR/dist/cli.js" ]; then
+          npm ci --prefix "$ACTION_DIR"
+          npm run build --prefix "$ACTION_DIR"
+        fi
+
+    - name: Install Playwright Chromium
+      shell: bash
+      run: |
+        ACTION_DIR="${{ github.action_path }}"
+        if [ "$(uname -s)" = "Linux" ]; then
+          npx --prefix "$ACTION_DIR" playwright install --with-deps chromium
         else
-          npx readme-film "${args[@]}"
+          npx --prefix "$ACTION_DIR" playwright install chromium
         fi
-    - name: Verify assets
+
+    - name: Record README demo
+      id: record
       shell: bash
+      env:
+        INPUT_URL: ${{ inputs.url }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_OUT: ${{ inputs.out }}
+        INPUT_FORMATS: ${{ inputs.formats }}
+        INPUT_FRAME: ${{ inputs.frame }}
+        INPUT_THEME: ${{ inputs.theme }}
+        INPUT_DUAL_THEME: ${{ inputs.dual-theme }}
+        INPUT_AUTO_ZOOM: ${{ inputs.auto-zoom }}
+        INPUT_SPOTLIGHT: ${{ inputs.spotlight }}
+        INPUT_MAX_MB: ${{ inputs.max-mb }}
       run: |
-        test -s "${{ inputs.out }}/demo.gif"
-        test -s "${{ inputs.out }}/poster.png"
-        if [ "${{ inputs.format }}" != "gif" ]; then
-          test -s "${{ inputs.out }}/demo.mp4"
+        ARGS=()
+        if [ -n "$INPUT_CONFIG" ]; then
+          ARGS+=(--script "$INPUT_CONFIG")
+        fi
+        if [ -n "$INPUT_OUT" ]; then
+          ARGS+=(--out "$INPUT_OUT")
+        fi
+        if [ -n "$INPUT_FORMATS" ]; then
+          ARGS+=(--format "$INPUT_FORMATS")
+        fi
+        if [ -n "$INPUT_FRAME" ]; then
+          ARGS+=(--frame "$INPUT_FRAME")
+        fi
+        if [ -n "$INPUT_THEME" ]; then
+          ARGS+=(--theme "$INPUT_THEME")
+        fi
+        if [ "$INPUT_DUAL_THEME" = "true" ]; then
+          ARGS+=(--dual-theme)
+        fi
+        if [ "$INPUT_AUTO_ZOOM" = "true" ]; then
+          ARGS+=(--auto-zoom)
+        elif [ "$INPUT_AUTO_ZOOM" = "false" ]; then
+          ARGS+=(--no-auto-zoom)
+        fi
+        if [ "$INPUT_SPOTLIGHT" = "true" ]; then
+          ARGS+=(--spotlight)
+        fi
+        if [ -n "$INPUT_MAX_MB" ]; then
+          ARGS+=(--max-mb "$INPUT_MAX_MB")
+        fi
+        ARGS+=(--github-output "$GITHUB_OUTPUT")
+        if [ -n "$INPUT_URL" ]; then
+          ARGS+=("$INPUT_URL")
+        fi
+
+        node "${{ github.action_path }}/bin/readme-film.js" "${ARGS[@]}"
+
+    - name: Commit updated demo assets
+      if: inputs.commit == 'true'
+      shell: bash
+      env:
+        COMMIT_MESSAGE: ${{ inputs.commit-message }}
+      run: |
+        if [ -n "$(git status --porcelain)" ]; then
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "$COMMIT_MESSAGE"
+          git push
+        else
+          echo "No demo changes to commit."
         fi

@@ -1,5 +1,7 @@
 export type ThemeName = "midnight" | "aurora" | "paper" | "obsidian" | "mineral" | "slate";
-export type OutputFormat = "gif" | "mp4" | "both";
+export type ThemeOption = ThemeName | "auto";
+export type SingleFormat = "gif" | "mp4" | "webm";
+export type OutputFormat = SingleFormat | "both" | string;
 export type CaptionPosition = "top" | "bottom";
 export type StoryboardKind = "browser" | "terminal";
 export type PresetName = "hero-15s" | "cli-quick" | "mobile-showcase";
@@ -10,10 +12,20 @@ export interface Viewport {
   height: number;
 }
 
+export interface CameraConfig {
+  autoZoom?: boolean;
+  zoomScale?: number;
+  spotlight?: boolean;
+  spotlightOpacity?: number;
+  holdSeconds?: number;
+}
+
 export interface CameraState {
   scale: number;
   cx: number;
   cy: number;
+  spotlight?: number;
+  focusRect?: Rect;
 }
 
 export interface CursorState {
@@ -52,14 +64,21 @@ export interface Rect {
   height: number;
 }
 
+export interface StepZoomOption {
+  scale?: number;
+  duration?: number;
+  hold?: number;
+  spotlight?: boolean;
+}
+
 export type Step =
   | { kind: "goto"; url: string }
   | { kind: "wait"; ms: number }
-  | { kind: "click"; selector: string }
-  | { kind: "type"; selector: string; text: string; delay: number; clear: boolean }
+  | { kind: "click"; selector: string; zoom?: boolean | number | StepZoomOption }
+  | { kind: "type"; selector: string; text: string; delay: number; clear: boolean; zoom?: boolean | number | StepZoomOption }
   | { kind: "hover"; selector: string }
   | { kind: "scroll"; y: number; selector?: string }
-  | { kind: "zoom"; selector?: string; x?: number; y?: number; scale: number; duration: number }
+  | { kind: "zoom"; selector?: string; x?: number; y?: number; scale: number; duration: number; spotlight?: boolean; hold?: number; return?: boolean }
   | { kind: "hotkey"; keys: string[]; hold?: number }
   | { kind: "press"; key: string; hold?: number }
   | { kind: "caption"; text: string; position: CaptionPosition; duration?: number }
@@ -77,6 +96,9 @@ export interface Storyboard {
   frame?: FrameKind;
   keystrokeHud?: boolean;
   maxMb?: number;
+  camera?: CameraConfig;
+  dualTheme?: boolean;
+  formats?: SingleFormat[];
   url?: string;
   viewport?: Viewport;
   preset?: PresetName;
@@ -90,16 +112,24 @@ export interface RecordOptions {
   target?: string;
   command?: string;
   script?: string;
-  theme?: ThemeName;
+  theme?: ThemeOption;
   fps?: number;
   width?: number;
   format?: OutputFormat;
+  formats?: SingleFormat[];
   outDir?: string;
   basename?: string;
   chrome?: boolean;
   frame?: FrameKind;
   keystrokeHud?: boolean;
   maxMb?: number;
+  autoZoom?: boolean;
+  zoomScale?: number;
+  spotlight?: boolean;
+  dualTheme?: boolean;
+  embed?: boolean;
+  githubOutput?: string;
+  colorScheme?: "light" | "dark";
   caption?: string;
   preset?: PresetName;
   auto?: boolean;
@@ -109,13 +139,28 @@ export interface RecordOptions {
   quiet?: boolean;
 }
 
+export interface SingleRecordArtifacts {
+  gif?: string;
+  mp4?: string;
+  webm?: string;
+  poster: string;
+  gifBytes?: number;
+  frames: number;
+  durationMs: number;
+}
+
 export interface RecordResult {
   gif?: string;
   mp4?: string;
+  webm?: string;
   poster: string;
   storyboardPath?: string;
   gifBytes?: number;
   markdown: string;
+  embedMarkdown: string;
+  dualTheme?: boolean;
+  light?: SingleRecordArtifacts;
+  dark?: SingleRecordArtifacts;
   frames: number;
   durationMs: number;
   outDir: string;

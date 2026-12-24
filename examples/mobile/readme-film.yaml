@@ -8,20 +8,21 @@ title: Lumen Mobile
 width: 680
 fps: 16
 maxMb: 3.5
+camera:
+  spotlight: true
 steps:
   - caption: Native iPhone bezel frame for mobile web apps
-  - pause: 0.9
+  - pause: 0.85
   - click: "#seg-prod"
-  - pause: 0.4
+  - pause: 0.35
   - click: "#toggle-auto"
   - zoom:
       selector: "#toggle-auto"
-      scale: 1.35
-      duration: 0.6
-  - pause: 0.65
-  - zoom:
-      scale: 1
-      duration: 0.5
+      scale: 1.38
+      duration: 0.55
+      spotlight: true
+      hold: 0.55
+      return: true
   - click: "#ship-btn"
-  - caption: "frame: mobile — 390×844 studio showcase"
-  - pause: 1.2
+  - caption: "frame: mobile · auto-zoom · spotlight"
+  - pause: 1.1

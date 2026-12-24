@@ -7,8 +7,8 @@ import { record } from "./record.js";
 import { findStoryboardFile } from "./storyboard/parse.js";
 import { isPresetName } from "./storyboard/presets.js";
 import { isThemeName } from "./themes.js";
-import type { FrameKind, OutputFormat, PresetName, RecordOptions, ThemeName } from "./types.js";
-import { FilmError } from "./util.js";
+import type { PresetName, RecordOptions, ThemeOption } from "./types.js";
+import { FilmError, normalizeFrameKind, parseFormats } from "./util.js";
 
 interface Parsed {
   command: "record" | "auto" | "terminal" | "init" | "doctor" | "help" | "version";
@@ -16,7 +16,7 @@ interface Parsed {
   options: RecordOptions & { force?: boolean };
 }
 
-const HELP = `readme-film — Turn any app or CLI into a 15-second studio README demo in one command.
+const HELP = `readme-film — Turn any app or CLI into a 15-second studio README demo (CLI + GitHub Action).
 
 Usage
   readme-film <url-or-html>           Zero-config magic: auto-storyboard + record + save YAML
@@ -28,13 +28,18 @@ Usage
   readme-film init                    Scaffold readme-film.yaml
 
 Flags
-  --theme <mineral|slate|obsidian|paper|midnight|aurora>
-  --frame <window|mobile|none>        Window bezel (mobile = iPhone 390x844 frame)
+  --theme <auto|mineral|slate|obsidian|paper|midnight|aurora>
+  --frame <macos|browser|window|mobile|minimal|none>
+  --auto-zoom / --no-auto-zoom        Smooth Screen Studio camera zoom on clicks & typing
+  --zoom-scale <n>                    Auto-zoom scale factor (1.05 - 2.2, default 1.36)
+  --spotlight / --no-spotlight        Subtle focus vignette around zoomed target
+  --dual-theme                        Record light & dark passes + GitHub <picture> embed
+  --format <gif,mp4,webm|both>        Comma-separated output formats (default gif,mp4)
+  --embed                             Print ready-to-paste GitHub README Markdown snippet
   --max-mb <n>                        Smart GitHub GIF size budget in MB (default 5)
   --fps <n>                           Capture frame rate (default 16)
   --width <px>                        Canvas width (default 1120)
-  --format <gif|mp4|both>             Default both
-  --out <dir>                         Output directory (default .)
+  --out <dir-or-file>                 Output directory or file path (default .)
   --basename <name>                   File stem (default demo)
   --script <file>                     Storyboard YAML or JSON
   --preset <hero-15s|cli-quick|mobile-showcase>
@@ -42,6 +47,7 @@ Flags
   --no-chrome                         Hide window chrome
   --no-hud                            Disable keystroke HUD pill
   --cmd "<command>"                   Terminal command
+  --github-output <file>              Write GitHub Action outputs to $GITHUB_OUTPUT
   --force                             Overwrite storyboard on init/auto
   --quiet                             Less logging
   -h, --help                          Show help
@@ -86,20 +92,39 @@ export function parseArgv(argv: string[]): Parsed {
     if (arg === "-v" || arg === "--version") return { command: "version", options };
     if (arg === "--theme") {
       const value = takeValue(args, i, arg);
-      if (!isThemeName(value)) throw new FilmError(`Unknown theme "${value}"`);
-      options.theme = value as ThemeName;
+      if (value !== "auto" && !isThemeName(value)) throw new FilmError(`Unknown theme "${value}"`);
+      options.theme = value as ThemeOption;
       i += 1;
     } else if (arg === "--frame") {
       const value = takeValue(args, i, arg);
-      if (value !== "window" && value !== "mobile" && value !== "none") {
-        throw new FilmError(`Unknown frame "${value}". Use window, mobile, or none.`);
-      }
-      options.frame = value as FrameKind;
+      options.frame = normalizeFrameKind(value);
       i += 1;
     } else if (arg === "--max-mb") {
       const value = Number(takeValue(args, i, arg));
       if (!Number.isFinite(value) || value <= 0) throw new FilmError("--max-mb must be a positive number");
       options.maxMb = value;
+      i += 1;
+    } else if (arg === "--auto-zoom") {
+      options.autoZoom = true;
+    } else if (arg === "--no-auto-zoom") {
+      options.autoZoom = false;
+    } else if (arg === "--zoom-scale") {
+      const value = Number(takeValue(args, i, arg));
+      if (!Number.isFinite(value) || value < 1.05 || value > 2.2) {
+        throw new FilmError("--zoom-scale must be a number between 1.05 and 2.2");
+      }
+      options.zoomScale = value;
+      i += 1;
+    } else if (arg === "--spotlight") {
+      options.spotlight = true;
+    } else if (arg === "--no-spotlight") {
+      options.spotlight = false;
+    } else if (arg === "--dual-theme") {
+      options.dualTheme = true;
+    } else if (arg === "--embed") {
+      options.embed = true;
+    } else if (arg === "--github-output") {
+      options.githubOutput = takeValue(args, i, arg);
       i += 1;
     } else if (arg === "--fps") {
       options.fps = Number(takeValue(args, i, arg));
@@ -109,18 +134,24 @@ export function parseArgv(argv: string[]): Parsed {
       i += 1;
     } else if (arg === "--format") {
       const value = takeValue(args, i, arg);
-      if (value !== "gif" && value !== "mp4" && value !== "both") {
-        throw new FilmError(`Unknown format "${value}"`);
-      }
-      options.format = value as OutputFormat;
+      options.formats = parseFormats(value);
+      options.format = value;
       i += 1;
     } else if (arg === "--out") {
-      options.outDir = takeValue(args, i, arg);
+      const value = takeValue(args, i, arg);
+      if (/\.(gif|mp4|webm)$/i.test(value)) {
+        options.outDir = path.dirname(value) || ".";
+        if (!options.basename) {
+          options.basename = path.basename(value, path.extname(value));
+        }
+      } else {
+        options.outDir = value;
+      }
       i += 1;
     } else if (arg === "--basename") {
       options.basename = takeValue(args, i, arg);
       i += 1;
-    } else if (arg === "--script") {
+    } else if (arg === "--script" || arg === "--config") {
       options.script = takeValue(args, i, arg);
       i += 1;
     } else if (arg === "--preset") {
@@ -207,13 +238,31 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     }
 
     const result = await record(options);
+    if (options.embed) {
+      process.stdout.write(`${result.embedMarkdown}\n`);
+      return 0;
+    }
     if (!options.quiet) {
-      const files = [result.gif, result.mp4, result.poster, result.storyboardPath]
+      const artifacts = result.dualTheme
+        ? [
+            result.light?.gif,
+            result.dark?.gif,
+            result.light?.mp4,
+            result.dark?.mp4,
+            result.light?.webm,
+            result.dark?.webm,
+            result.light?.poster,
+            result.dark?.poster,
+            result.storyboardPath,
+          ]
+        : [result.gif, result.mp4, result.webm, result.poster, result.storyboardPath];
+
+      const files = artifacts
         .filter((f): f is string => Boolean(f))
         .map((f) => path.relative(cwd, f) || path.basename(f));
       const sizeStr = result.gifBytes ? ` · GIF ${(result.gifBytes / (1024 * 1024)).toFixed(2)} MB` : "";
       process.stdout.write(
-        `\nDone (${result.frames} frames, ${(result.durationMs / 1000).toFixed(1)}s${sizeStr}):\n${files.map((f) => `  - ${f}`).join("\n")}\n\nREADME snippet:\n  ${result.markdown}\n`,
+        `\nDone (${result.frames} frames, ${(result.durationMs / 1000).toFixed(1)}s${sizeStr}):\n${files.map((f) => `  - ${f}`).join("\n")}\n\nREADME snippet:\n${result.embedMarkdown}\n`,
       );
     }
     return 0;

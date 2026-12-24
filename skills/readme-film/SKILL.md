@@ -1,73 +1,61 @@
 ---
 name: readme-film
-description: Record a studio-grade 15-second README demo GIF/MP4 of a web app, mobile UI, local HTML file, or CLI command with zero-config auto-storyboarding, spring cursor/camera physics, keystroke HUD, iPhone mobile bezel, and automatic GitHub GIF size budgeting.
-license: MIT
-compatibility: Requires Node.js 18.18+, ffmpeg, and Playwright Chromium or Google Chrome.
+description: Record Screen Studio-grade README demos (web apps, mobile web, terminal CLIs) with auto-zoom, focus spotlight, dual-theme light/dark <picture> embeds, multi-format GIF/MP4/WebM output, and a drop-in GitHub Action.
 ---
 
-# readme-film (v0.2.0)
+# readme-film (v0.3.0)
 
-Turn any web app, mobile UI, or CLI into a crisp, Screen Studio-class README demo in one command: curved spring cursor, dual-ring click ripples, spring camera zoom-on-action, frosted-glass macOS keystroke HUD, iPhone bezel (`frame: mobile`), and smart GitHub GIF size budgeting (`--max-mb`).
+Use `readme-film` whenever a repository needs a polished, deterministic README demo without manual screen recording.
 
-## When to use
+## Quick Commands
 
-- The user asks for a README GIF, demo video, mobile app clip, or Product Hunt / X launch video
-- You just built or polished a web UI or CLI and the README needs a visual demo
-- A PR should regenerate `docs/assets/demo.gif` reproducibly
+### Zero-config web demo with auto-zoom & spotlight
+```bash
+npx -y github:averycraftlab/readme-film https://your-app.com \
+  --auto-zoom --spotlight --max-mb 3.5 --out docs/assets/demo.gif --embed
+```
 
-## Workflow
+### Dual-theme light/dark recording + GitHub `<picture>` embed
+```bash
+npx -y github:averycraftlab/readme-film https://your-app.com \
+  --dual-theme --auto-zoom --format gif,mp4,webm --out docs/assets/demo.gif --embed
+```
 
-1. **Check environment first (if unsure)**
-   ```bash
-   npx -y github:averycraftlab/readme-film doctor
-   ```
+### Mobile iPhone bezel demo
+```bash
+npx -y github:averycraftlab/readme-film ./index.html \
+  --frame mobile --theme paper --spotlight --out docs/assets/mobile-demo.gif
+```
 
-2. **Fastest path — Zero-Config Auto Mode**
-   Pass any URL or local HTML file directly. `readme-film` inspects interactive controls, synthesizes a 10–15s storyboard, records `demo.gif` + `demo.mp4` + `poster.png`, saves an editable `readme-film.yaml`, and prints a ready-to-paste Markdown embed:
-   ```bash
-   npx -y github:averycraftlab/readme-film https://your-app.com --out docs/assets --max-mb 3.5
-   # Mobile web app inside an iPhone 390x844 titanium bezel:
-   npx -y github:averycraftlab/readme-film ./index.html --frame mobile --theme paper --out docs/assets
-   ```
+### Terminal CLI demo
+```bash
+npx -y github:averycraftlab/readme-film terminal \
+  --cmd "npx vitest run" --theme obsidian --out docs/assets/cli-demo.gif
+```
 
-3. **Custom Choreographed Storyboard (`readme-film.yaml`)**
-   Customize the generated YAML or author one with `hotkey`, `press`, `zoom`, and `caption` steps:
-   ```yaml
-   name: hero
-   type: browser
-   preset: hero-15s
-   theme: mineral        # mineral | slate | obsidian | paper | midnight | aurora
-   frame: window         # window | mobile | none
-   url: ./index.html
-   title: My App
-   width: 1120
-   fps: 16
-   maxMb: 3.5
-   steps:
-     - caption: One-line product hook
-     - pause: 0.9
-     - click: "#primary-tab"
-     - hotkey: Meta+K    # Shows frosted-glass ⌘ K keystroke HUD
-     - zoom:
-         selector: "#palette"
-         scale: 1.38
-         duration: 0.65
-     - type:
-         selector: "#palette-input"
-         text: Ship release
-         delay: 42
-     - press: Enter      # Shows ↵ keystroke HUD
-     - zoom:
-         scale: 1
-         duration: 0.55
-     - caption: Studio output under 3.5 MB
-     - pause: 1.2
-   ```
+## Drop-in GitHub Action
 
-4. **Record CLI sessions**
-   ```bash
-   npx -y github:averycraftlab/readme-film terminal --cmd "npm test" --theme obsidian --out docs/assets --basename cli-demo
-   ```
+Add `.github/workflows/readme-film.yml` to keep README demos fresh automatically:
 
-5. **Visually verify the output**
-   Always inspect `docs/assets/poster.png` and key frames of `docs/assets/demo.gif` before committing to confirm clean framing, zero text overlap, and crisp palette quality.
+```yaml
+- uses: averycraftlab/readme-film@v1
+  with:
+    url: https://your-app.com # or config: readme-film.yaml
+    out: docs/assets/demo.gif
+    formats: gif,mp4
+    frame: macos
+    theme: auto
+    dual-theme: "false"
+    auto-zoom: "true"
+    spotlight: "true"
+    max-mb: "4.5"
+    commit: "true"
+```
+
+## Storyboard YAML Highlights
+
+- `camera.autoZoom`: `true` to smoothly spring-zoom into clicked/typed elements.
+- `camera.zoomScale`: zoom factor `1.05`–`2.2` (default `1.36`).
+- `camera.spotlight`: `true` for a subtle feathered vignette outside the focused target.
+- Per-step `zoom`: override on any `click`, `type`, or explicit `zoom` step (`zoom: false`, `zoom: 1.45`, or `{ scale, spotlight, hold, return }`).
+- `dualTheme: true` and `formats: [gif, mp4, webm]`.

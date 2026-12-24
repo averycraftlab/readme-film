@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
-import { readFile, rm, stat, writeFile } from "node:fs/promises";
+import { appendFile, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Page } from "playwright";
 import { autoStoryboard, discoverPage, serializeStoryboardYaml } from "./auto.js";
-import { openPage, screenshotPage, selectorCenter } from "./capture/browser.js";
+import { openPage, screenshotPage, selectorBox, selectorCenter } from "./capture/browser.js";
 import { serveTarget } from "./capture/server.js";
 import { outputLines, runCommand, terminalDocument, terminalInnerHtml, type TerminalLine } from "./capture/terminal.js";
 import { composeFrame, downscaleFrame } from "./render/compositor.js";
@@ -13,6 +13,7 @@ import {
   encodeGifFallback,
   encodeGifWithinBudget,
   encodeMp4,
+  encodeWebm,
   hasFfmpeg,
   writePoster,
 } from "./encode/export.js";
@@ -20,6 +21,7 @@ import { loadStoryboard } from "./storyboard/parse.js";
 import { applyPreset } from "./storyboard/presets.js";
 import { getTheme } from "./themes.js";
 import type {
+  CameraConfig,
   CameraState,
   CaptionState,
   CursorState,
@@ -27,13 +29,19 @@ import type {
   Layout,
   RecordOptions,
   RecordResult,
+  Rect,
   RippleState,
+  SingleFormat,
+  SingleRecordArtifacts,
   Step,
+  StepZoomOption,
   Storyboard,
   Theme,
+  ThemeName,
 } from "./types.js";
 import {
   FilmError,
+  buildEmbedMarkdown,
   clamp,
   easeOutCubic,
   ensureDir,
@@ -41,6 +49,7 @@ import {
   lerp,
   log,
   mulberry32,
+  parseFormats,
   quadBezier,
   resetDir,
   resolveFrom,
@@ -98,7 +107,7 @@ class FrameWriter {
     this.frames.push(file);
     const captionScore = visual.caption?.opacity ?? 0;
     const progress = this.frames.length / 240;
-    const score = captionScore + posterBoost + progress + (visual.camera.scale > 1.05 ? 0.15 : 0);
+    const score = captionScore + posterBoost + progress + (visual.camera.scale > 1.05 ? 0.18 : 0);
     if (score >= this.posterScore) {
       this.posterScore = score;
       const posterHi = path.join(this.dir, "poster-source.png");
@@ -125,6 +134,74 @@ function framesFor(seconds: number, fps: number): number {
   return Math.max(1, Math.round(seconds * fps));
 }
 
+function resolveThemeName(theme: RecordOptions["theme"], fallback: ThemeName): ThemeName {
+  if (!theme || theme === "auto") return fallback;
+  return theme;
+}
+
+function resolveDualThemePair(baseTheme: ThemeName): { light: ThemeName; dark: ThemeName } {
+  const lightThemes: ThemeName[] = ["mineral", "paper"];
+  const darkThemes: ThemeName[] = ["obsidian", "midnight", "aurora", "slate"];
+  return {
+    light: lightThemes.includes(baseTheme) ? baseTheme : "mineral",
+    dark: darkThemes.includes(baseTheme) ? baseTheme : "obsidian",
+  };
+}
+
+function resolveCameraConfig(board: Storyboard, options: RecordOptions): Required<CameraConfig> {
+  const base = board.camera ?? {};
+  return {
+    autoZoom: options.autoZoom ?? base.autoZoom ?? false,
+    zoomScale: clamp(options.zoomScale ?? base.zoomScale ?? 1.36, 1.05, 2.2),
+    spotlight: options.spotlight ?? base.spotlight ?? false,
+    spotlightOpacity: clamp(base.spotlightOpacity ?? 0.34, 0.05, 0.75),
+    holdSeconds: Math.max(0.12, base.holdSeconds ?? 0.42),
+  };
+}
+
+function resolveStepZoom(
+  stepZoom: boolean | number | StepZoomOption | undefined,
+  cameraConfig: Required<CameraConfig>,
+): { enabled: boolean; scale: number; duration: number; hold: number; spotlight: boolean } {
+  if (stepZoom === false) {
+    return { enabled: false, scale: 1, duration: 0.45, hold: 0.35, spotlight: false };
+  }
+  if (stepZoom === undefined) {
+    return {
+      enabled: cameraConfig.autoZoom,
+      scale: cameraConfig.zoomScale,
+      duration: 0.48,
+      hold: cameraConfig.holdSeconds,
+      spotlight: cameraConfig.spotlight,
+    };
+  }
+  if (stepZoom === true) {
+    return {
+      enabled: true,
+      scale: cameraConfig.zoomScale,
+      duration: 0.48,
+      hold: cameraConfig.holdSeconds,
+      spotlight: cameraConfig.spotlight,
+    };
+  }
+  if (typeof stepZoom === "number") {
+    return {
+      enabled: true,
+      scale: clamp(stepZoom, 1.05, 2.2),
+      duration: 0.48,
+      hold: cameraConfig.holdSeconds,
+      spotlight: cameraConfig.spotlight,
+    };
+  }
+  return {
+    enabled: true,
+    scale: clamp(stepZoom.scale ?? cameraConfig.zoomScale, 1.05, 2.2),
+    duration: Math.max(0.18, stepZoom.duration ?? 0.48),
+    hold: Math.max(0.1, stepZoom.hold ?? cameraConfig.holdSeconds),
+    spotlight: stepZoom.spotlight ?? cameraConfig.spotlight,
+  };
+}
+
 async function resolveBoard(options: RecordOptions, cwd: string): Promise<Storyboard> {
   let board: Storyboard;
   if (options.script) {
@@ -132,7 +209,7 @@ async function resolveBoard(options: RecordOptions, cwd: string): Promise<Storyb
   } else {
     board = {
       type: options.command ? "terminal" : "browser",
-      theme: options.theme ?? (options.command ? "obsidian" : "mineral"),
+      theme: resolveThemeName(options.theme, options.command ? "obsidian" : "mineral"),
       width: options.width ?? 1120,
       fps: options.fps ?? 16,
       chrome: options.chrome ?? true,
@@ -143,7 +220,7 @@ async function resolveBoard(options: RecordOptions, cwd: string): Promise<Storyb
     };
   }
   if (options.preset) board = applyPreset(board, options.preset);
-  if (options.theme) board.theme = options.theme;
+  if (options.theme && options.theme !== "auto") board.theme = options.theme;
   if (options.fps) board.fps = options.fps;
   if (options.width) board.width = options.width;
   if (options.frame) {
@@ -157,6 +234,7 @@ async function resolveBoard(options: RecordOptions, cwd: string): Promise<Storyb
   if (options.chrome === false) board.chrome = false;
   if (options.keystrokeHud !== undefined) board.keystrokeHud = options.keystrokeHud;
   if (options.maxMb !== undefined) board.maxMb = options.maxMb;
+  if (options.dualTheme !== undefined) board.dualTheme = options.dualTheme;
   if (options.caption) board.caption = options.caption;
   if (options.command) board.type = "terminal";
   if (options.target && !board.url) board.url = options.target;
@@ -187,7 +265,6 @@ async function animateCursor(
 
   const seconds = clamp(0.28 + dist / 1450, 0.28, 0.62);
   const n = framesFor(seconds, fps);
-  // Perpendicular subtle arc control point (like natural wrist motion)
   const midX = (from.x + to.x) / 2;
   const midY = (from.y + to.y) / 2;
   const bend = clamp(dist * 0.14, 12, 56) * (dx >= 0 ? -1 : 1);
@@ -209,14 +286,17 @@ async function animateCursor(
 
 async function playRipple(writer: FrameWriter, visual: Visual, fps: number): Promise<void> {
   const n = framesFor(0.36, fps);
-  for (let i = 0; i < n; i += 1) {
-    visual.cursor.pressed = i < Math.max(2, Math.floor(n * 0.35));
+  visual.cursor.pressed = true;
+  for (let i = 1; i <= n; i += 1) {
+    if (i > Math.ceil(n * 0.28)) {
+      visual.cursor.pressed = false;
+    }
     visual.ripple = {
       x: visual.cursor.x,
       y: visual.cursor.y,
-      progress: easeOutCubic(i / Math.max(1, n - 1)),
+      progress: i / n,
     };
-    await writer.push(visual);
+    await writer.push(visual, 0.1);
   }
   visual.cursor.pressed = false;
   visual.ripple = null;
@@ -225,26 +305,23 @@ async function playRipple(writer: FrameWriter, visual: Visual, fps: number): Pro
 async function fadeCaption(
   writer: FrameWriter,
   visual: Visual,
-  next: CaptionState | null,
+  target: CaptionState | null,
   fps: number,
 ): Promise<void> {
   const n = framesFor(0.22, fps);
-  if (visual.caption && visual.caption.opacity > 0) {
-    const start = visual.caption.opacity;
+  if (target) {
     for (let i = 1; i <= n; i += 1) {
-      visual.caption = { ...visual.caption, opacity: start * (1 - i / n) };
+      visual.caption = { ...target, opacity: easeOutCubic(i / n) };
+      await writer.push(visual, 0.25);
+    }
+  } else if (visual.caption) {
+    const start = visual.caption;
+    for (let i = 1; i <= n; i += 1) {
+      visual.caption = { ...start, opacity: 1 - easeOutCubic(i / n) };
       await writer.push(visual);
     }
-  }
-  if (!next || !next.text) {
     visual.caption = null;
-    return;
   }
-  for (let i = 1; i <= n; i += 1) {
-    visual.caption = { ...next, opacity: i / n };
-    await writer.push(visual, 0.4);
-  }
-  visual.caption = { ...next, opacity: 1 };
 }
 
 async function showKeystroke(
@@ -253,29 +330,26 @@ async function showKeystroke(
   keys: string[],
   holdSeconds: number,
   fps: number,
-  onTrigger?: () => Promise<void>,
+  onMidpoint?: () => Promise<void>,
 ): Promise<void> {
-  const fadeIn = framesFor(0.14, fps);
+  const fadeIn = framesFor(0.16, fps);
   for (let i = 1; i <= fadeIn; i += 1) {
-    visual.keystroke = { keys, opacity: i / fadeIn };
-    await writer.push(visual, 0.25);
+    visual.keystroke = { keys, opacity: easeOutCubic(i / fadeIn) };
+    await writer.push(visual, 0.2);
+  }
+  if (onMidpoint) {
+    await onMidpoint();
   }
   visual.keystroke = { keys, opacity: 1 };
-  if (onTrigger) {
-    await onTrigger();
-  }
-  await writer.hold(visual, framesFor(Math.max(0.25, holdSeconds), fps), 0.35);
+  await writer.hold(visual, framesFor(Math.max(0.2, holdSeconds), fps), 0.25);
   const fadeOut = framesFor(0.18, fps);
   for (let i = 1; i <= fadeOut; i += 1) {
-    visual.keystroke = { keys, opacity: 1 - i / fadeOut };
+    visual.keystroke = { keys, opacity: 1 - easeOutCubic(i / fadeOut) };
     await writer.push(visual);
   }
   visual.keystroke = null;
 }
 
-/**
- * Spring-eased camera pan & zoom for crisp Screen Studio focus transitions.
- */
 async function animateCamera(
   writer: FrameWriter,
   visual: Visual,
@@ -283,21 +357,35 @@ async function animateCamera(
   seconds: number,
   fps: number,
 ): Promise<void> {
-  const from = { ...visual.camera };
+  const from: CameraState = { ...visual.camera };
   const n = framesFor(seconds, fps);
   const zoomingIn = target.scale > from.scale;
   const damping = zoomingIn ? 0.78 : 0.88;
   const freq = zoomingIn ? 7.0 : 6.8;
+  const fromSpot = from.spotlight ?? 0;
+  const targetSpot = target.spotlight ?? 0;
+  const activeFocusRect: Rect | undefined = target.focusRect ?? from.focusRect;
+
   for (let i = 1; i <= n; i += 1) {
     const t = springEase(i / n, damping, freq);
+    const s = clamp(lerp(from.scale, target.scale, t), 1, 2.2);
+    const spot = clamp(lerp(fromSpot, targetSpot, clamp(i / n, 0, 1)), 0, 0.75);
     visual.camera = {
-      scale: clamp(lerp(from.scale, target.scale, t), 1, 2.2),
+      scale: s,
       cx: lerp(from.cx, target.cx, t),
       cy: lerp(from.cy, target.cy, t),
+      spotlight: spot,
+      focusRect: spot > 0.01 ? activeFocusRect : undefined,
     };
-    await writer.push(visual, 0.2);
+    await writer.push(visual, zoomingIn ? 0.24 : 0.12);
   }
-  visual.camera = { ...target };
+  visual.camera = {
+    scale: clamp(target.scale, 1, 2.2),
+    cx: target.cx,
+    cy: target.cy,
+    spotlight: targetSpot,
+    focusRect: targetSpot > 0.01 ? target.focusRect : undefined,
+  };
 }
 
 async function refresh(page: Page, visual: Visual): Promise<void> {
@@ -312,8 +400,20 @@ async function runBrowserSteps(
   fps: number,
   layout: Layout,
   keystrokeHud: boolean,
+  cameraConfig: Required<CameraConfig>,
 ): Promise<void> {
-  for (const step of steps) {
+  const restCamera = (): CameraState => ({
+    scale: 1,
+    cx: layout.contentWidth / 2,
+    cy: layout.contentHeight / 2,
+    spotlight: 0,
+    focusRect: undefined,
+  });
+
+  for (let idx = 0; idx < steps.length; idx += 1) {
+    const step = steps[idx]!;
+    const nextStep = steps[idx + 1];
+
     if (step.kind === "goto") {
       await page.goto(step.url, { waitUntil: "domcontentloaded" });
       await page.waitForTimeout(180);
@@ -341,22 +441,70 @@ async function runBrowserSteps(
       await refresh(page, visual);
       await writer.hold(visual, framesFor(0.24, fps));
     } else if (step.kind === "click") {
-      const pt = await selectorCenter(page, step.selector);
+      const box = await selectorBox(page, step.selector);
+      const pt = { x: box.cx, y: box.cy };
       await animateCursor(writer, visual, pt, fps);
+
+      const zoomCfg = resolveStepZoom(step.zoom, cameraConfig);
+      const wasZoomed = visual.camera.scale > 1.04;
+      const shouldAutoZoom = zoomCfg.enabled && (!wasZoomed || step.zoom !== undefined);
+
+      if (shouldAutoZoom) {
+        await animateCamera(
+          writer,
+          visual,
+          {
+            scale: zoomCfg.scale,
+            cx: pt.x,
+            cy: pt.y,
+            spotlight: zoomCfg.spotlight ? cameraConfig.spotlightOpacity : 0,
+            focusRect: box,
+          },
+          zoomCfg.duration,
+          fps,
+        );
+      }
+
       await page.mouse.move(pt.x, pt.y);
       await page.mouse.click(pt.x, pt.y);
       await page.waitForTimeout(90);
       await refresh(page, visual);
       await playRipple(writer, visual, fps);
-      await writer.hold(visual, framesFor(0.18, fps));
+      await writer.hold(visual, framesFor(shouldAutoZoom ? zoomCfg.hold : 0.18, fps));
+
+      if (shouldAutoZoom && !wasZoomed && nextStep?.kind !== "zoom") {
+        await animateCamera(writer, visual, restCamera(), 0.46, fps);
+      }
     } else if (step.kind === "type") {
-      const pt = await selectorCenter(page, step.selector);
+      const box = await selectorBox(page, step.selector);
+      const pt = { x: box.cx, y: box.cy };
       await animateCursor(writer, visual, pt, fps);
+
+      const zoomCfg = resolveStepZoom(step.zoom, cameraConfig);
+      const wasZoomed = visual.camera.scale > 1.04;
+      const shouldAutoZoom = zoomCfg.enabled && (!wasZoomed || step.zoom !== undefined);
+
+      if (shouldAutoZoom) {
+        await animateCamera(
+          writer,
+          visual,
+          {
+            scale: zoomCfg.scale,
+            cx: pt.x,
+            cy: pt.y,
+            spotlight: zoomCfg.spotlight ? cameraConfig.spotlightOpacity : 0,
+            focusRect: box,
+          },
+          zoomCfg.duration,
+          fps,
+        );
+      }
+
       await page.mouse.click(pt.x, pt.y);
       if (step.clear) {
         await page.locator(step.selector).first().fill("");
       }
-      const stride = Math.max(1, Math.round((1000 / fps) / Math.max(16, step.delay)));
+      const stride = Math.max(1, Math.round(1000 / fps / Math.max(16, step.delay)));
       for (let i = 0; i < step.text.length; i += 1) {
         await page.keyboard.type(step.text[i] ?? "", { delay: 0 });
         if ((i + 1) % stride === 0 || i === step.text.length - 1) {
@@ -364,7 +512,11 @@ async function runBrowserSteps(
           await writer.push(visual);
         }
       }
-      await writer.hold(visual, framesFor(0.25, fps));
+      await writer.hold(visual, framesFor(shouldAutoZoom ? zoomCfg.hold : 0.25, fps));
+
+      if (shouldAutoZoom && !wasZoomed && nextStep?.kind !== "zoom") {
+        await animateCamera(writer, visual, restCamera(), 0.46, fps);
+      }
     } else if (step.kind === "hotkey") {
       const combo = step.keys.map(toPlaywrightKey).join("+");
       const fire = async () => {
@@ -409,13 +561,34 @@ async function runBrowserSteps(
     } else if (step.kind === "zoom") {
       let cx = step.x ?? layout.contentWidth / 2;
       let cy = step.y ?? layout.contentHeight / 2;
+      let focusRect: Rect | undefined;
       if (step.selector) {
-        const pt = await selectorCenter(page, step.selector);
-        cx = pt.x;
-        cy = pt.y;
+        const box = await selectorBox(page, step.selector);
+        cx = box.cx;
+        cy = box.cy;
+        focusRect = box;
       }
+      const useSpotlight = step.scale > 1.04 && (step.spotlight ?? cameraConfig.spotlight);
       await refresh(page, visual);
-      await animateCamera(writer, visual, { scale: step.scale, cx, cy }, step.duration, fps);
+      await animateCamera(
+        writer,
+        visual,
+        {
+          scale: step.scale,
+          cx,
+          cy,
+          spotlight: useSpotlight ? cameraConfig.spotlightOpacity : 0,
+          focusRect: useSpotlight ? focusRect : undefined,
+        },
+        step.duration,
+        fps,
+      );
+      if (step.hold && step.hold > 0) {
+        await writer.hold(visual, framesFor(step.hold, fps), 0.25);
+      }
+      if (step.return && step.scale > 1.04) {
+        await animateCamera(writer, visual, restCamera(), 0.48, fps);
+      }
     }
   }
 }
@@ -496,11 +669,20 @@ async function runTerminalSteps(
   }
 }
 
-export async function record(options: RecordOptions = {}): Promise<RecordResult> {
-  const cwd = options.cwd ?? process.cwd();
-  const quiet = Boolean(options.quiet);
-  const board = await resolveBoard(options, cwd);
-  const theme = getTheme(board.theme);
+async function recordSinglePass(params: {
+  board: Storyboard;
+  options: RecordOptions;
+  cwd: string;
+  outDir: string;
+  basename: string;
+  formats: SingleFormat[];
+  colorScheme: "light" | "dark";
+  themeName: ThemeName;
+  quiet: boolean;
+  cameraConfig: Required<CameraConfig>;
+}): Promise<{ artifacts: SingleRecordArtifacts; storyboardPath?: string; title: string }> {
+  const { board, options, cwd, outDir, basename, formats, colorScheme, themeName, quiet, cameraConfig } = params;
+  const theme = getTheme(themeName);
   const mobile = board.frame === "mobile" || board.preset === "mobile-showcase";
   const layout = computeLayout({
     width: board.width,
@@ -512,22 +694,19 @@ export async function record(options: RecordOptions = {}): Promise<RecordResult>
     scale: 2,
   });
 
-  const outDir = resolveFrom(cwd, options.outDir ?? ".");
-  const basename = options.basename ?? "demo";
-  const format = options.format ?? "both";
-  await ensureDir(outDir);
-
   const tmpDir = path.join(os.tmpdir(), `readme-film-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
   await resetDir(tmpDir);
 
   let stopServer: (() => Promise<void>) | undefined;
   let storyboardPath: string | undefined;
+  let finalTitle = board.title ?? board.name ?? "Demo";
 
   try {
     const session = await openPage({
       width: layout.contentWidth,
       height: layout.contentHeight,
       scale: layout.scale,
+      colorScheme,
     });
 
     try {
@@ -547,7 +726,7 @@ export async function record(options: RecordOptions = {}): Promise<RecordResult>
         ripple: null,
         caption: null,
         keystroke: null,
-        camera: { scale: 1, cx: layout.contentWidth / 2, cy: layout.contentHeight / 2 },
+        camera: { scale: 1, cx: layout.contentWidth / 2, cy: layout.contentHeight / 2, spotlight: 0 },
       };
 
       if (board.type === "terminal") {
@@ -570,7 +749,7 @@ export async function record(options: RecordOptions = {}): Promise<RecordResult>
                 { kind: "run", command: options.command ?? "echo 'Pass --cmd to record a CLI command'" },
                 { kind: "pause", seconds: 1.2 },
               ];
-        log(`Recording terminal demo (${board.theme}, ${layout.canvasWidth}x${layout.canvasHeight} @ ${board.fps}fps)...`, quiet);
+        log(`Recording terminal demo (${themeName}, ${layout.canvasWidth}x${layout.canvasHeight} @ ${board.fps}fps)...`, quiet);
         await runTerminalSteps(session.page, writer, visual, steps, board.fps, cwd, theme, quiet);
       } else {
         const rawTarget = board.url ?? options.target;
@@ -588,7 +767,7 @@ export async function record(options: RecordOptions = {}): Promise<RecordResult>
           url = server.url;
           stopServer = server.close;
         }
-        log(`Opening ${url}...`, quiet);
+        log(`Opening ${url} (${colorScheme})...`, quiet);
         await session.page.goto(url, { waitUntil: "networkidle" }).catch(async () => {
           await session.page.goto(url, { waitUntil: "domcontentloaded" });
         });
@@ -596,7 +775,7 @@ export async function record(options: RecordOptions = {}): Promise<RecordResult>
         const pageTitle = await session.page.title();
         if (!board.title && pageTitle) {
           writer.setTitle(pageTitle);
-          board.title = pageTitle;
+          finalTitle = pageTitle;
         }
         await refresh(session.page, visual);
         await writer.hold(visual, framesFor(0.45, board.fps));
@@ -608,11 +787,12 @@ export async function record(options: RecordOptions = {}): Promise<RecordResult>
           steps = autoStoryboard(discovered, board.caption);
           board.steps = steps;
           if (!board.name && discovered.heading) {
-            board.name = discovered.heading
-              .toLowerCase()
-              .replace(/[^a-z0-9]+/g, "-")
-              .replace(/^-|-$/g, "")
-              .slice(0, 32) || "auto-demo";
+            board.name =
+              discovered.heading
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-|-$/g, "")
+                .slice(0, 32) || "auto-demo";
           }
           if (options.saveStoryboard !== false && !options.script) {
             const candidate = path.join(outDir, "readme-film.yaml");
@@ -626,8 +806,17 @@ export async function record(options: RecordOptions = {}): Promise<RecordResult>
           steps = [{ kind: "caption", text: board.caption, position: "bottom" }, ...steps];
         }
 
+        const flagsLabel = [
+          themeName,
+          colorScheme,
+          mobile ? "mobile" : null,
+          cameraConfig.autoZoom ? "auto-zoom" : null,
+          cameraConfig.spotlight ? "spotlight" : null,
+        ]
+          .filter(Boolean)
+          .join(", ");
         log(
-          `Recording browser demo (${board.theme}${mobile ? ", mobile" : ""}, ${layout.canvasWidth}x${layout.canvasHeight} @ ${board.fps}fps)...`,
+          `Recording browser demo (${flagsLabel}, ${layout.canvasWidth}x${layout.canvasHeight} @ ${board.fps}fps)...`,
           quiet,
         );
         await runBrowserSteps(
@@ -638,6 +827,7 @@ export async function record(options: RecordOptions = {}): Promise<RecordResult>
           board.fps,
           layout,
           board.keystrokeHud !== false,
+          cameraConfig,
         );
       }
 
@@ -651,10 +841,11 @@ export async function record(options: RecordOptions = {}): Promise<RecordResult>
       const ffmpegOk = await hasFfmpeg();
       let gifPath: string | undefined;
       let mp4Path: string | undefined;
+      let webmPath: string | undefined;
       let gifBytes: number | undefined;
       const maxMb = board.maxMb ?? 5;
 
-      if (format === "gif" || format === "both") {
+      if (formats.includes("gif")) {
         gifPath = path.join(outDir, `${basename}.gif`);
         if (ffmpegOk) {
           const budget = await encodeGifWithinBudget(tmpDir, board.fps, layout.canvasWidth, gifPath, maxMb);
@@ -671,32 +862,40 @@ export async function record(options: RecordOptions = {}): Promise<RecordResult>
         }
       }
 
-      if (format === "mp4" || format === "both") {
+      if (formats.includes("mp4")) {
         if (ffmpegOk) {
           mp4Path = path.join(outDir, `${basename}.mp4`);
           await encodeMp4(tmpDir, board.fps, mp4Path);
-        } else if (format === "mp4") {
+        } else if (formats.length === 1) {
           throw new FilmError("ffmpeg is required for --format mp4. Install ffmpeg or use --format gif.");
         } else {
-          log("ffmpeg not found — exported GIF and poster only.", quiet);
+          log("ffmpeg not found — skipped MP4 export.", quiet);
         }
       }
 
-      const primaryAsset = gifPath ?? mp4Path ?? posterPath;
-      const relAsset = path.relative(cwd, primaryAsset).replaceAll("\\", "/") || path.basename(primaryAsset);
-      const altText = board.title ?? board.name ?? "Demo";
-      const markdown = `![${altText}](${relAsset.startsWith(".") ? relAsset : `./${relAsset}`})`;
+      if (formats.includes("webm")) {
+        if (ffmpegOk) {
+          webmPath = path.join(outDir, `${basename}.webm`);
+          await encodeWebm(tmpDir, board.fps, webmPath);
+        } else if (formats.length === 1) {
+          throw new FilmError("ffmpeg is required for --format webm. Install ffmpeg or use --format gif.");
+        } else {
+          log("ffmpeg not found — skipped WebM export.", quiet);
+        }
+      }
 
       return {
-        gif: gifPath,
-        mp4: mp4Path,
-        poster: posterPath,
+        artifacts: {
+          gif: gifPath,
+          mp4: mp4Path,
+          webm: webmPath,
+          poster: posterPath,
+          gifBytes,
+          frames: writer.frames.length,
+          durationMs: Math.round((writer.frames.length / board.fps) * 1000),
+        },
         storyboardPath,
-        gifBytes,
-        markdown,
-        frames: writer.frames.length,
-        durationMs: Math.round((writer.frames.length / board.fps) * 1000),
-        outDir,
+        title: finalTitle,
       };
     } finally {
       await session.close();
@@ -705,4 +904,133 @@ export async function record(options: RecordOptions = {}): Promise<RecordResult>
     if (stopServer) await stopServer();
     await rm(tmpDir, { recursive: true, force: true });
   }
+}
+
+async function writeGithubOutput(filePath: string, result: RecordResult, cwd: string): Promise<void> {
+  const rel = (p?: string) => (p ? path.relative(cwd, p).replaceAll("\\", "/") || path.basename(p) : "");
+  const sizeKb = result.gifBytes ? String(Math.round(result.gifBytes / 1024)) : "0";
+  const delimiter = `README_FILM_EOF_${Date.now()}`;
+  const lines = [
+    `gif-path=${rel(result.gif)}`,
+    `mp4-path=${rel(result.mp4)}`,
+    `webm-path=${rel(result.webm)}`,
+    `size-kb=${sizeKb}`,
+    `embed-markdown<<${delimiter}`,
+    result.embedMarkdown,
+    delimiter,
+    "",
+  ].join("\n");
+  await appendFile(filePath, lines, "utf8");
+}
+
+export async function record(options: RecordOptions = {}): Promise<RecordResult> {
+  const cwd = options.cwd ?? process.cwd();
+  const quiet = Boolean(options.quiet);
+  const board = await resolveBoard(options, cwd);
+  const outDir = resolveFrom(cwd, options.outDir ?? ".");
+  const basename = options.basename ?? "demo";
+  const formats: SingleFormat[] =
+    options.formats ?? (options.format ? parseFormats(options.format) : board.formats ?? ["gif", "mp4"]);
+  const cameraConfig = resolveCameraConfig(board, options);
+  const dualTheme = Boolean(options.dualTheme ?? board.dualTheme);
+  await ensureDir(outDir);
+
+  let result: RecordResult;
+
+  if (dualTheme) {
+    const pair = resolveDualThemePair(board.theme);
+    const lightPass = await recordSinglePass({
+      board,
+      options,
+      cwd,
+      outDir,
+      basename: `${basename}-light`,
+      formats,
+      colorScheme: "light",
+      themeName: pair.light,
+      quiet,
+      cameraConfig,
+    });
+    const darkPass = await recordSinglePass({
+      board,
+      options: { ...options, saveStoryboard: false },
+      cwd,
+      outDir,
+      basename: `${basename}-dark`,
+      formats,
+      colorScheme: "dark",
+      themeName: pair.dark,
+      quiet,
+      cameraConfig,
+    });
+
+    const embedMarkdown = buildEmbedMarkdown({
+      alt: lightPass.title,
+      lightGif: lightPass.artifacts.gif,
+      darkGif: darkPass.artifacts.gif,
+      lightPoster: lightPass.artifacts.poster,
+      darkPoster: darkPass.artifacts.poster,
+      cwd,
+    });
+
+    result = {
+      gif: lightPass.artifacts.gif,
+      mp4: lightPass.artifacts.mp4,
+      webm: lightPass.artifacts.webm,
+      poster: lightPass.artifacts.poster,
+      storyboardPath: lightPass.storyboardPath,
+      gifBytes: lightPass.artifacts.gifBytes,
+      markdown: embedMarkdown,
+      embedMarkdown,
+      dualTheme: true,
+      light: lightPass.artifacts,
+      dark: darkPass.artifacts,
+      frames: lightPass.artifacts.frames + darkPass.artifacts.frames,
+      durationMs: lightPass.artifacts.durationMs,
+      outDir,
+    };
+  } else {
+    const pass = await recordSinglePass({
+      board,
+      options,
+      cwd,
+      outDir,
+      basename,
+      formats,
+      colorScheme: options.colorScheme ?? (getTheme(board.theme).chromeStyle === "dark" ? "dark" : "light"),
+      themeName: board.theme,
+      quiet,
+      cameraConfig,
+    });
+
+    const embedMarkdown = buildEmbedMarkdown({
+      alt: pass.title,
+      gif: pass.artifacts.gif,
+      mp4: pass.artifacts.mp4,
+      webm: pass.artifacts.webm,
+      poster: pass.artifacts.poster,
+      cwd,
+    });
+
+    result = {
+      gif: pass.artifacts.gif,
+      mp4: pass.artifacts.mp4,
+      webm: pass.artifacts.webm,
+      poster: pass.artifacts.poster,
+      storyboardPath: pass.storyboardPath,
+      gifBytes: pass.artifacts.gifBytes,
+      markdown: embedMarkdown,
+      embedMarkdown,
+      dualTheme: false,
+      frames: pass.artifacts.frames,
+      durationMs: pass.artifacts.durationMs,
+      outDir,
+    };
+  }
+
+  if (options.githubOutput) {
+    await writeGithubOutput(options.githubOutput, result, cwd);
+  }
+
+  return result;
 }

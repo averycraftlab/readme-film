@@ -51,6 +51,31 @@ export async function encodeMp4(framesDir: string, fps: number, outFile: string)
   ]);
 }
 
+export async function encodeWebm(framesDir: string, fps: number, outFile: string): Promise<void> {
+  await run("ffmpeg", [
+    "-y",
+    "-framerate",
+    String(fps),
+    "-i",
+    path.join(framesDir, "frame-%04d.png"),
+    "-c:v",
+    "libvpx-vp9",
+    "-crf",
+    "30",
+    "-b:v",
+    "0",
+    "-pix_fmt",
+    "yuv420p",
+    "-row-mt",
+    "1",
+    "-deadline",
+    "good",
+    "-cpu-used",
+    "4",
+    outFile,
+  ]);
+}
+
 export async function encodeGifFfmpeg(
   framesDir: string,
   fps: number,

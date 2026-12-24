@@ -169,3 +169,99 @@ export class FilmError extends Error {
     this.name = "FilmError";
   }
 }
+
+
+export function normalizeFrameKind(value: string): "window" | "mobile" | "none" {
+  const lower = value.trim().toLowerCase();
+  if (lower === "window" || lower === "macos" || lower === "browser") return "window";
+  if (lower === "mobile" || lower === "phone" || lower === "iphone") return "mobile";
+  if (lower === "none" || lower === "minimal") return "none";
+  throw new FilmError(`Unknown frame "${value}". Use macos, browser, window, mobile, minimal, or none.`);
+}
+
+export function parseFormats(value: string | undefined): Array<"gif" | "mp4" | "webm"> {
+  if (!value) return ["gif", "mp4"];
+  const raw = value.trim().toLowerCase();
+  if (raw === "both") return ["gif", "mp4"];
+  const parts = raw
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length === 0) {
+    throw new FilmError("Format list cannot be empty. Use gif, mp4, webm, or both.");
+  }
+  const result: Array<"gif" | "mp4" | "webm"> = [];
+  for (const part of parts) {
+    if (part === "both") {
+      if (!result.includes("gif")) result.push("gif");
+      if (!result.includes("mp4")) result.push("mp4");
+    } else if (part === "gif" || part === "mp4" || part === "webm") {
+      if (!result.includes(part)) result.push(part);
+    } else {
+      throw new FilmError(`Unknown format "${part}". Use gif, mp4, webm, or both.`);
+    }
+  }
+  return result;
+}
+
+export function formatRelativeAssetPath(cwd: string, filePath: string): string {
+  const rel = path.relative(cwd, filePath).replaceAll("\\", "/") || path.basename(filePath);
+  return rel.startsWith(".") ? rel : `./${rel}`;
+}
+
+export function buildEmbedMarkdown(options: {
+  alt: string;
+  gif?: string;
+  mp4?: string;
+  webm?: string;
+  poster?: string;
+  lightGif?: string;
+  darkGif?: string;
+  lightPoster?: string;
+  darkPoster?: string;
+  cwd: string;
+}): string {
+  const alt = options.alt || "Demo";
+  if (options.lightGif && options.darkGif) {
+    const lightSrc = formatRelativeAssetPath(options.cwd, options.lightGif);
+    const darkSrc = formatRelativeAssetPath(options.cwd, options.darkGif);
+    return [
+      "<picture>",
+      `  <source media="(prefers-color-scheme: dark)" srcset="${darkSrc}" />`,
+      `  <source media="(prefers-color-scheme: light)" srcset="${lightSrc}" />`,
+      `  <img alt="${alt}" src="${lightSrc}" />`,
+      "</picture>",
+    ].join("\n");
+  }
+  if (options.lightPoster && options.darkPoster && !options.gif) {
+    const lightSrc = formatRelativeAssetPath(options.cwd, options.lightPoster);
+    const darkSrc = formatRelativeAssetPath(options.cwd, options.darkPoster);
+    return [
+      "<picture>",
+      `  <source media="(prefers-color-scheme: dark)" srcset="${darkSrc}" />`,
+      `  <source media="(prefers-color-scheme: light)" srcset="${lightSrc}" />`,
+      `  <img alt="${alt}" src="${lightSrc}" />`,
+      "</picture>",
+    ].join("\n");
+  }
+  if (options.gif) {
+    const src = formatRelativeAssetPath(options.cwd, options.gif);
+    return `![${alt}](${src})`;
+  }
+  if (options.mp4) {
+    const src = formatRelativeAssetPath(options.cwd, options.mp4);
+    const posterAttr = options.poster
+      ? ` poster="${formatRelativeAssetPath(options.cwd, options.poster)}"`
+      : "";
+    return `<video src="${src}"${posterAttr} autoplay loop muted playsinline></video>`;
+  }
+  if (options.webm) {
+    const src = formatRelativeAssetPath(options.cwd, options.webm);
+    return `<video src="${src}" autoplay loop muted playsinline></video>`;
+  }
+  if (options.poster) {
+    const src = formatRelativeAssetPath(options.cwd, options.poster);
+    return `![${alt}](${src})`;
+  }
+  return `![${alt}](./demo.gif)`;
+}

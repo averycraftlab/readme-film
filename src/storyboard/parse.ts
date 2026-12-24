@@ -3,8 +3,17 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import YAML from "yaml";
 import { isThemeName } from "../themes.js";
-import type { CaptionPosition, FrameKind, PresetName, Step, Storyboard, ThemeName } from "../types.js";
-import { FilmError } from "../util.js";
+import type {
+  CameraConfig,
+  CaptionPosition,
+  FrameKind,
+  PresetName,
+  Step,
+  StepZoomOption,
+  Storyboard,
+  ThemeName,
+} from "../types.js";
+import { FilmError, clamp, normalizeFrameKind, parseFormats } from "../util.js";
 import { applyPreset, defaultThemeFor, isPresetName } from "./presets.js";
 
 function asNumber(value: unknown, field: string): number {
@@ -17,6 +26,22 @@ function asNumber(value: unknown, field: string): number {
 
 function asPosition(value: unknown): CaptionPosition {
   return value === "top" ? "top" : "bottom";
+}
+
+function parseStepZoom(value: unknown, field: string): boolean | number | StepZoomOption | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return clamp(asNumber(value, field), 1.05, 2.2);
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const cfg = value as Record<string, unknown>;
+    return {
+      scale: cfg.scale === undefined ? undefined : clamp(asNumber(cfg.scale, `${field}.scale`), 1.05, 2.2),
+      duration: cfg.duration === undefined ? undefined : asNumber(cfg.duration, `${field}.duration`),
+      hold: cfg.hold === undefined ? undefined : asNumber(cfg.hold, `${field}.hold`),
+      spotlight: cfg.spotlight === undefined ? undefined : Boolean(cfg.spotlight),
+    };
+  }
+  throw new FilmError(`Storyboard field "${field}" must be boolean, number, or object`);
 }
 
 function parseKeys(value: unknown, index: number): string[] {
@@ -50,7 +75,19 @@ function parseStep(raw: unknown, index: number): Step {
     return { kind: "pause", seconds: asNumber(obj.pause, `steps[${index}].pause`) };
   }
   if ("click" in obj) {
-    return { kind: "click", selector: String(obj.click) };
+    if (typeof obj.click === "string") {
+      return {
+        kind: "click",
+        selector: obj.click,
+        zoom: parseStepZoom(obj.zoom, `steps[${index}].zoom`),
+      };
+    }
+    const cfg = obj.click as Record<string, unknown>;
+    return {
+      kind: "click",
+      selector: String(cfg.selector ?? ""),
+      zoom: parseStepZoom(cfg.zoom ?? obj.zoom, `steps[${index}].click.zoom`),
+    };
   }
   if ("hover" in obj) {
     return { kind: "hover", selector: String(obj.hover) };
@@ -94,6 +131,7 @@ function parseStep(raw: unknown, index: number): Step {
       text: String(cfg.text ?? ""),
       delay: cfg.delay === undefined ? 42 : asNumber(cfg.delay, `steps[${index}].type.delay`),
       clear: cfg.clear === undefined ? true : Boolean(cfg.clear),
+      zoom: parseStepZoom(cfg.zoom ?? obj.zoom, `steps[${index}].type.zoom`),
     };
   }
   if ("scroll" in obj) {
@@ -119,6 +157,9 @@ function parseStep(raw: unknown, index: number): Step {
       y: cfg.y === undefined ? undefined : asNumber(cfg.y, `steps[${index}].zoom.y`),
       scale: cfg.scale === undefined ? 1.4 : asNumber(cfg.scale, `steps[${index}].zoom.scale`),
       duration: cfg.duration === undefined ? 0.6 : asNumber(cfg.duration, `steps[${index}].zoom.duration`),
+      spotlight: cfg.spotlight === undefined ? undefined : Boolean(cfg.spotlight),
+      hold: cfg.hold === undefined ? undefined : asNumber(cfg.hold, `steps[${index}].zoom.hold`),
+      return: cfg.return === undefined ? undefined : Boolean(cfg.return),
     };
   }
   if ("caption" in obj) {
@@ -137,6 +178,26 @@ function parseStep(raw: unknown, index: number): Step {
   throw new FilmError(`Step ${index + 1} does not match a known action`);
 }
 
+function parseCamera(raw: unknown): CameraConfig | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const cfg = raw as Record<string, unknown>;
+  const autoZoomRaw = cfg.autoZoom ?? cfg.auto_zoom;
+  const zoomScaleRaw = cfg.zoomScale ?? cfg.zoom_scale;
+  const spotlightRaw = cfg.spotlight;
+  const spotlightOpacityRaw = cfg.spotlightOpacity ?? cfg.spotlight_opacity;
+  const holdRaw = cfg.holdSeconds ?? cfg.hold_seconds;
+  return {
+    autoZoom: autoZoomRaw === undefined ? undefined : Boolean(autoZoomRaw),
+    zoomScale: zoomScaleRaw === undefined ? undefined : clamp(asNumber(zoomScaleRaw, "camera.zoomScale"), 1.05, 2.2),
+    spotlight: spotlightRaw === undefined ? undefined : Boolean(spotlightRaw),
+    spotlightOpacity:
+      spotlightOpacityRaw === undefined
+        ? undefined
+        : clamp(asNumber(spotlightOpacityRaw, "camera.spotlightOpacity"), 0.05, 0.75),
+    holdSeconds: holdRaw === undefined ? undefined : Math.max(0.1, asNumber(holdRaw, "camera.holdSeconds")),
+  };
+}
+
 export function parseStoryboardObject(raw: unknown, sourcePath?: string): Storyboard {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     throw new FilmError("Storyboard root must be a YAML or JSON object");
@@ -148,14 +209,15 @@ export function parseStoryboardObject(raw: unknown, sourcePath?: string): Storyb
   }
   const preset = presetRaw as PresetName | undefined;
   const kind = data.type === "terminal" || preset === "cli-quick" ? "terminal" : "browser";
-  const themeRaw = data.theme === undefined ? defaultThemeFor(kind, preset) : String(data.theme);
+  const themeRaw =
+    data.theme === undefined || String(data.theme) === "auto"
+      ? defaultThemeFor(kind, preset)
+      : String(data.theme);
   if (!isThemeName(themeRaw)) {
-    throw new FilmError(`Unknown theme "${themeRaw}". Use mineral, slate, obsidian, paper, midnight, or aurora.`);
+    throw new FilmError(`Unknown theme "${themeRaw}". Use auto, mineral, slate, obsidian, paper, midnight, or aurora.`);
   }
-  const frameRaw = data.frame === undefined ? undefined : String(data.frame);
-  if (frameRaw !== undefined && frameRaw !== "window" && frameRaw !== "mobile" && frameRaw !== "none") {
-    throw new FilmError(`Unknown frame "${frameRaw}". Use window, mobile, or none.`);
-  }
+  const frameNormalized: FrameKind | undefined =
+    data.frame === undefined ? undefined : normalizeFrameKind(String(data.frame));
 
   const stepsRaw = data.steps as unknown[] | undefined;
   if (stepsRaw !== undefined && !Array.isArray(stepsRaw)) {
@@ -170,18 +232,30 @@ export function parseStoryboardObject(raw: unknown, sourcePath?: string): Storyb
         }
       : undefined;
 
+  const formatsRaw = data.formats ?? data.format;
+  const formats =
+    formatsRaw === undefined
+      ? undefined
+      : Array.isArray(formatsRaw)
+        ? parseFormats(formatsRaw.map(String).join(","))
+        : parseFormats(String(formatsRaw));
+
   const board: Storyboard = {
     name: typeof data.name === "string" ? data.name : undefined,
     type: kind,
     theme: themeRaw as ThemeName,
     width: data.width === undefined ? 1120 : asNumber(data.width, "width"),
     fps: data.fps === undefined ? 16 : asNumber(data.fps, "fps"),
-    chrome: data.chrome === false || frameRaw === "none" ? false : true,
-    frame: frameRaw as FrameKind | undefined,
+    chrome: data.chrome === false || frameNormalized === "none" ? false : true,
+    frame: frameNormalized,
     keystrokeHud: data.keystrokeHud === false || data.keystroke_hud === false ? false : true,
-    maxMb: data.maxMb === undefined && data.max_mb === undefined
-      ? 5
-      : asNumber(data.maxMb ?? data.max_mb, "maxMb"),
+    maxMb:
+      data.maxMb === undefined && data.max_mb === undefined
+        ? 5
+        : asNumber(data.maxMb ?? data.max_mb, "maxMb"),
+    camera: parseCamera(data.camera),
+    dualTheme: Boolean(data.dualTheme ?? data.dual_theme ?? false),
+    formats,
     url: typeof data.url === "string" ? data.url : undefined,
     viewport,
     preset,
@@ -196,9 +270,10 @@ export function parseStoryboardObject(raw: unknown, sourcePath?: string): Storyb
 export function parseStoryboardText(text: string, filename = "storyboard.yaml"): Storyboard {
   const trimmed = text.trim();
   if (!trimmed) throw new FilmError(`${filename} is empty`);
-  const raw = filename.endsWith(".json") || trimmed.startsWith("{") || trimmed.startsWith("[")
-    ? JSON.parse(trimmed)
-    : YAML.parse(trimmed);
+  const raw =
+    filename.endsWith(".json") || trimmed.startsWith("{") || trimmed.startsWith("[")
+      ? JSON.parse(trimmed)
+      : YAML.parse(trimmed);
   return parseStoryboardObject(raw, filename);
 }
 

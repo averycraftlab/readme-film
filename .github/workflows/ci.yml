@@ -26,3 +26,22 @@ jobs:
         run: npm test
       - name: CLI smoke
         run: node bin/readme-film.js --help
+      - name: Validate action.yml and smoke-test Action execution path
+        run: |
+          OUT_FILE="$(mktemp)"
+          node bin/readme-film.js examples/web/index.html \
+            --out /tmp/action-smoke/demo.gif \
+            --format gif \
+            --frame macos \
+            --theme auto \
+            --auto-zoom \
+            --max-mb 4.5 \
+            --fps 10 \
+            --width 720 \
+            --github-output "$OUT_FILE" \
+            --quiet
+          cat "$OUT_FILE"
+          grep -q "^gif-path=" "$OUT_FILE"
+          grep -q "^size-kb=" "$OUT_FILE"
+          grep -q "^embed-markdown<<" "$OUT_FILE"
+          rm -rf /tmp/action-smoke "$OUT_FILE"

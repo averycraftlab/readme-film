@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import type { Rect } from "../types.js";
 import { FilmError } from "../util.js";
 
 const CHROME_CANDIDATES = [
@@ -43,12 +44,13 @@ export async function openPage(options: {
   width: number;
   height: number;
   scale: number;
+  colorScheme?: "light" | "dark";
 }): Promise<BrowserSession> {
   const browser = await launchBrowser();
   const context = await browser.newContext({
     viewport: { width: options.width, height: options.height },
     deviceScaleFactor: options.scale,
-    colorScheme: "light",
+    colorScheme: options.colorScheme ?? "light",
     reducedMotion: "reduce",
   });
   const page = await context.newPage();
@@ -68,12 +70,27 @@ export async function screenshotPage(page: Page): Promise<Buffer> {
   return page.screenshot({ type: "png", animations: "disabled" });
 }
 
-export async function selectorCenter(page: Page, selector: string): Promise<{ x: number; y: number }> {
+export async function selectorBox(
+  page: Page,
+  selector: string,
+): Promise<Rect & { cx: number; cy: number }> {
   const locator = page.locator(selector).first();
   await locator.waitFor({ state: "visible", timeout: 10_000 });
   const box = await locator.boundingBox();
   if (!box) {
     throw new FilmError(`Selector is not visible: ${selector}`);
   }
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  return {
+    x: box.x,
+    y: box.y,
+    width: box.width,
+    height: box.height,
+    cx: box.x + box.width / 2,
+    cy: box.y + box.height / 2,
+  };
+}
+
+export async function selectorCenter(page: Page, selector: string): Promise<{ x: number; y: number }> {
+  const box = await selectorBox(page, selector);
+  return { x: box.cx, y: box.cy };
 }

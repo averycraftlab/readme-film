@@ -328,6 +328,68 @@ async function applyCamera(content: Buffer, layout: Layout, camera: CameraState)
     .toBuffer();
 }
 
+
+/**
+ * Screen Studio-style focus spotlight: subtle dark vignette outside the zoomed target region,
+ * with a soft luminous highlight around the active element when focusRect is provided.
+ */
+function spotlightOverlaySvg(layout: Layout, camera: CameraState): Buffer | null {
+  const intensity = clamp(camera.spotlight ?? 0, 0, 0.75);
+  if (intensity <= 0.01 || camera.scale <= 1.02) return null;
+
+  const s = layout.scale;
+  const w = Math.round(layout.contentWidth * s);
+  const h = Math.round(layout.contentHeight * s);
+
+  if (camera.focusRect && camera.focusRect.width > 4 && camera.focusRect.height > 4) {
+    const pad = 16;
+    const tl = mapContentPoint(camera.focusRect.x - pad, camera.focusRect.y - pad, camera, layout);
+    const br = mapContentPoint(
+      camera.focusRect.x + camera.focusRect.width + pad,
+      camera.focusRect.y + camera.focusRect.height + pad,
+      camera,
+      layout,
+    );
+    const rx = clamp((tl.x - layout.contentX) * s, 4 * s, w - 24 * s);
+    const ry = clamp((tl.y - layout.contentY) * s, 4 * s, h - 24 * s);
+    const rw = clamp((br.x - tl.x) * s, 28 * s, w - rx);
+    const rh = clamp((br.y - tl.y) * s, 24 * s, h - ry);
+    const corner = Math.round(14 * s);
+    const blur = Math.max(2, Math.round(8 * s));
+
+    const svg = `<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+  <defs>
+    <filter id="spotBlur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="${blur}"/>
+    </filter>
+    <mask id="spotMask">
+      <rect width="${w}" height="${h}" fill="#ffffff"/>
+      <rect x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" rx="${corner}" ry="${corner}" fill="#000000" filter="url(#spotBlur)"/>
+    </mask>
+  </defs>
+  <rect width="${w}" height="${h}" fill="rgba(7, 10, 18, ${intensity.toFixed(3)})" mask="url(#spotMask)"/>
+</svg>`;
+    return svgBuffer(svg);
+  }
+
+  const center = mapContentPoint(camera.cx, camera.cy, camera, layout);
+  const cxPct = clamp(((center.x - layout.contentX) / layout.contentWidth) * 100, 10, 90);
+  const cyPct = clamp(((center.y - layout.contentY) / layout.contentHeight) * 100, 10, 90);
+  const svg = `<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+  <defs>
+    <radialGradient id="spotRad" cx="${cxPct.toFixed(1)}%" cy="${cyPct.toFixed(1)}%" r="58%">
+      <stop offset="0" stop-color="rgba(7, 10, 18, 0)"/>
+      <stop offset="0.52" stop-color="rgba(7, 10, 18, 0)"/>
+      <stop offset="1" stop-color="rgba(7, 10, 18, ${intensity.toFixed(3)})"/>
+    </radialGradient>
+  </defs>
+  <rect width="${w}" height="${h}" fill="url(#spotRad)"/>
+</svg>`;
+  return svgBuffer(svg);
+}
+
 export async function composeFrame(input: ComposeInput): Promise<Buffer> {
   const { layout, theme } = input;
   const s = layout.scale;
@@ -359,6 +421,15 @@ export async function composeFrame(input: ComposeInput): Promise<Buffer> {
     top: bezel + layout.titleBarHeight * s,
     left: bezel,
   });
+
+  const spotlight = spotlightOverlaySvg(layout, input.camera);
+  if (spotlight) {
+    windowLayers.push({
+      input: spotlight,
+      top: bezel + layout.titleBarHeight * s,
+      left: bezel,
+    });
+  }
 
   if (input.ripple && input.ripple.progress >= 0 && input.ripple.progress <= 1) {
     const pt = mapContentPoint(input.ripple.x, input.ripple.y, input.camera, layout);

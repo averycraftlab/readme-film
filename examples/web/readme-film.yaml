@@ -3,29 +3,37 @@ type: browser
 preset: hero-15s
 theme: mineral
 url: ./index.html
-title: Lumen Studio — Release v0.2.0
+title: Lumen Studio — Release v0.3.0
 width: 1120
 fps: 16
 maxMb: 3.5
+camera:
+  autoZoom: true
+  zoomScale: 1.36
+  spotlight: true
+  holdSeconds: 0.38
 steps:
-  - caption: Meet Lumen — studio demos in one command
-  - pause: 0.9
+  - caption: Screen Studio-grade README demos in one command
+  - pause: 0.85
   - click: "#tab-review"
-  - pause: 0.45
+  - pause: 0.35
   - click: "#toggle-theme"
-  - caption: Spring cursor, keystroke HUD, zero editing
+    zoom: false
+  - caption: Auto-zoom, focus spotlight, keystroke HUD
   - hotkey: Meta+K
   - zoom:
       selector: "#palette"
-      scale: 1.38
-      duration: 0.65
+      scale: 1.42
+      duration: 0.6
+      spotlight: true
   - type:
       selector: "#palette-input"
-      text: Ship v0.2.0
+      text: Ship v0.3.0
       delay: 42
+      zoom: false
   - press: Enter
   - zoom:
       scale: 1
       duration: 0.55
-  - caption: GIF < 3.5 MB · MP4 · 2x Poster — ready for GitHub
-  - pause: 1.3
+  - caption: CLI + GitHub Action · Dual-Theme · GIF < 3.5 MB
+  - pause: 1.2

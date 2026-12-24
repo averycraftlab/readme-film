@@ -1,237 +1,733 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>readme-film v0.2.0 — Studio README demos in one command</title>
-<meta name="description" content="Turn any web app, mobile UI, or CLI into a 15-second studio README demo GIF/MP4 in one command. Zero-config auto mode, spring cursor & camera, keystroke HUD, iPhone frame, and smart GitHub GIF size budget.">
-<meta property="og:title" content="readme-film v0.2.0">
-<meta property="og:description" content="Turn any web app, mobile UI, or CLI into a 15-second studio README demo in one command.">
-<meta property="og:image" content="https://averycraftlab.github.io/readme-film/assets/poster.png">
-<meta property="og:type" content="website">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b0b0c'/><circle cx='16' cy='16' r='6' fill='%232563eb'/></svg>">
-<style>
-:root{
-  --paper:#f4f1eb; --surface:#ffffff; --ink:#111216; --muted:#5e6068; --line:#dedad1; --line-strong:#111216;
-  --accent:#2563eb; --dark:#0f1116;
-  --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-}
-*{box-sizing:border-box}
-html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
-.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
-header{display:flex;align-items:center;justify-content:space-between;padding:22px 0;border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;letter-spacing:-0.02em;text-decoration:none;color:var(--ink)}
-.dot{width:10px;height:10px;border-radius:999px;background:var(--accent)}
-nav{display:flex;align-items:center;gap:20px;font-size:13.5px}
-nav a{color:var(--muted);text-decoration:none;font-weight:500}
-nav a:hover{color:var(--ink)}
-.hero{padding:56px 0 40px;text-align:center}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:var(--accent);background:rgba(37,99,235,0.09);padding:5px 12px;border-radius:999px;margin-bottom:18px}
-h1{font-size:clamp(34px,5.2vw,56px);line-height:1.05;letter-spacing:-0.035em;margin:0 auto 16px;max-width:820px;font-weight:750}
-.sub{font-size:17px;line-height:1.55;color:var(--muted);max-width:680px;margin:0 auto 28px}
-.cmd-bar{display:inline-flex;align-items:center;gap:12px;background:var(--dark);color:#f8fafc;padding:12px 16px 12px 18px;border-radius:12px;font-family:var(--mono);font-size:13px;max-width:100%;overflow-x:auto;box-shadow:0 16px 40px rgba(17,18,22,0.16)}
-.cmd-bar button{background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.16);color:#fff;padding:6px 11px;border-radius:7px;font-size:12px;font-family:var(--sans);font-weight:600;cursor:pointer}
-.cmd-bar button:hover{background:rgba(255,255,255,0.2)}
-.demo-stage{margin:38px auto 0;max-width:980px}
-.demo-tabs{display:inline-flex;background:#e8e4dc;padding:4px;border-radius:11px;gap:4px;margin-bottom:18px}
-.demo-tab{border:0;background:transparent;padding:8px 16px;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;font-family:var(--sans)}
-.demo-tab.active{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,0.08)}
-.demo-frame{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 24px 64px rgba(17,18,22,0.08)}
-.demo-frame img{display:block;width:100%;height:auto;border-radius:12px;margin:0 auto}
-.demo-frame img.mobile{max-width:440px}
-.section{padding:56px 0;border-top:1px solid var(--line)}
-.section h2{font-size:28px;letter-spacing:-0.025em;margin:0 0 8px}
-.section p.lead{color:var(--muted);margin:0 0 28px;font-size:15px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
-.card h3{margin:0 0 8px;font-size:15.5px;letter-spacing:-0.01em}
-.card p{margin:0;font-size:13.5px;line-height:1.55;color:var(--muted)}
-.builder{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
-@media(max-width:860px){.builder{grid-template-columns:1fr}}
-.controls{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px}
-.field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.04em}
-.field select,.field input[type="text"],.field input[type="range"]{width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:#faf9f7;font-family:var(--sans);font-size:13.5px;color:var(--ink)}
-.check-row{display:flex;align-items:center;justify-content:space-between;font-size:13.5px;font-weight:500}
-.output-box{background:var(--dark);color:#e2e8f0;border-radius:14px;padding:20px;font-family:var(--mono);font-size:12.5px;line-height:1.6;overflow-x:auto}
-.output-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-family:var(--sans);font-size:12px;color:#94a3b8}
-.output-head button{background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.16);color:#fff;padding:5px 10px;border-radius:7px;font-size:12px;cursor:pointer}
-pre{margin:0;white-space:pre-wrap}
-footer{padding:36px 0 48px;border-top:1px solid var(--line);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted)}
-footer a{color:var(--ink);text-decoration:none;font-weight:500}
-</style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>readme-film — Screen Studio-grade README demos from one command or GitHub Action</title>
+  <meta name="description" content="Record Screen Studio-grade README demos with auto-zoom, focus spotlight, dual-theme light/dark <picture> embeds, and a drop-in GitHub Action." />
+  <meta property="og:title" content="readme-film v0.3.0 — Studio README Demo Recorder" />
+  <meta property="og:description" content="Screen Studio-grade README demos from one command or GitHub Action — never goes stale." />
+  <meta property="og:image" content="https://averycraftlab.github.io/readme-film/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    :root {
+      --bg: #07090f;
+      --surface: #0d111a;
+      --surface-2: #121826;
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --mono: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--sans);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(56, 189, 248, 0.14), transparent 36%),
+        radial-gradient(circle at 86% 18%, rgba(99, 102, 241, 0.14), transparent 38%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+    /* Nav */
+    header {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(14px);
+      background: rgba(7, 9, 15, 0.78);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 62px; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
+    .brand-dot {
+      width: 24px; height: 24px; border-radius: 7px;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      display: grid; place-items: center; font-size: 12px; color: #fff; font-weight: 800;
+    }
+    .ver {
+      font-size: 11.5px; font-weight: 600; color: #bae6fd;
+      background: var(--accent-soft); border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 2px 8px; border-radius: 999px;
+    }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 13.5px; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 9px 15px; border-radius: 10px; font-size: 13.5px; font-weight: 600;
+      border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text);
+      cursor: pointer; transition: 150ms ease;
+    }
+    .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      border-color: transparent; color: #fff;
+    }
+    .btn-primary:hover { filter: brightness(1.08); border-color: transparent; }
+
+    /* Hero */
+    .hero { padding: 68px 0 44px; text-align: center; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.28);
+      font-size: 12.5px; font-weight: 600; color: #bae6fd; margin-bottom: 20px;
+    }
+    .hero h1 {
+      font-size: clamp(36px, 5.2vw, 60px);
+      font-weight: 800; letter-spacing: -0.04em; line-height: 1.06;
+      max-width: 860px; margin: 0 auto 18px;
+      background: linear-gradient(180deg, #ffffff 10%, #cbd5e1 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero p {
+      font-size: 18px; color: var(--muted); max-width: 660px; margin: 0 auto 28px;
+    }
+    .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 36px; }
+    .quick-cmd {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 10px 14px; border-radius: 11px;
+      background: #04070d; border: 1px solid var(--border-strong);
+      font-family: var(--mono); font-size: 13px; color: #7dd3fc;
+      cursor: pointer; transition: 150ms ease;
+    }
+    .quick-cmd:hover { border-color: var(--accent); }
+    .quick-cmd span.tag { color: #64748b; user-select: none; }
+    .hero-media {
+      max-width: 960px; margin: 0 auto;
+      border-radius: 18px; overflow: hidden;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 36px 96px rgba(0, 0, 0, 0.65);
+    }
+    .hero-media img { display: block; width: 100%; height: auto; }
+
+    /* Section */
+    section { padding: 56px 0; }
+    .sec-head { margin-bottom: 26px; }
+    .sec-head h2 { font-size: 28px; font-weight: 750; letter-spacing: -0.03em; margin-bottom: 6px; }
+    .sec-head p { color: var(--muted); font-size: 15px; }
+
+    /* Studio Playground */
+    .studio {
+      display: grid; grid-template-columns: 360px 1fr; gap: 22px; align-items: start;
+    }
+    @media (max-width: 960px) { .studio { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px;
+    }
+    .field { margin-bottom: 18px; }
+    .field:last-child { margin-bottom: 0; }
+    .label {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12.5px; font-weight: 600; color: #cbd5e1; margin-bottom: 8px;
+      text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .input {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      background: #060911; border: 1px solid var(--border-strong);
+      color: var(--text); font-family: var(--mono); font-size: 13px; outline: none;
+    }
+    .input:focus { border-color: var(--accent); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip {
+      padding: 6px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 550;
+      background: #090d16; border: 1px solid var(--border); color: var(--muted);
+      cursor: pointer; transition: 130ms ease;
+    }
+    .chip:hover { color: var(--text); border-color: var(--border-strong); }
+    .chip.active {
+      background: var(--accent-soft); border-color: rgba(56, 189, 248, 0.5); color: #e0f2fe;
+    }
+    .toggle-list { display: flex; flex-direction: column; gap: 9px; }
+    .toggle {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 11px; border-radius: 10px;
+      background: #090d16; border: 1px solid var(--border);
+      font-size: 13px; color: #e2e8f0; cursor: pointer;
+    }
+    .toggle input { accent-color: #38bdf8; width: 16px; height: 16px; cursor: pointer; }
+    input[type="range"] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
+
+    /* Live Preview Stage */
+    .stage-wrap { display: flex; flex-direction: column; gap: 18px; }
+    .stage-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 12px; gap: 10px; flex-wrap: wrap;
+    }
+    .stage-canvas {
+      position: relative; border-radius: 14px; overflow: hidden;
+      min-height: 360px; padding: 28px;
+      display: grid; place-items: center;
+      transition: background 240ms ease;
+      border: 1px solid var(--border);
+    }
+    .stage-window {
+      position: relative; width: 100%; max-width: 580px;
+      border-radius: 13px; overflow: hidden;
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transition: max-width 260ms ease, border-radius 260ms ease, border-width 260ms ease;
+    }
+    .stage-window.frame-mobile {
+      max-width: 248px; border-radius: 34px; border: 8px solid #181a20;
+    }
+    .stage-window.frame-minimal {
+      border-radius: 10px;
+    }
+    .stage-titlebar {
+      height: 32px; padding: 0 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      background: #f1f5f9; border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+      font-size: 11.5px; color: #475569; font-weight: 500;
+    }
+    .stage-window.dark .stage-titlebar {
+      background: #161b26; border-bottom-color: rgba(255, 255, 255, 0.08); color: #94a3b8;
+    }
+    .lights { display: flex; gap: 6px; }
+    .lights i { width: 9px; height: 9px; border-radius: 50%; display: block; }
+    .lights i:nth-child(1) { background: #ff5f57; }
+    .lights i:nth-child(2) { background: #febc2e; }
+    .lights i:nth-child(3) { background: #28c840; }
+    .url-bar {
+      font-family: var(--mono); font-size: 10.5px; padding: 2px 10px; border-radius: 6px;
+      background: rgba(15, 23, 42, 0.07); color: inherit;
+    }
+    .stage-window.dark .url-bar { background: rgba(255, 255, 255, 0.08); }
+    .island {
+      display: none; width: 72px; height: 18px; border-radius: 999px;
+      background: #090a0d; margin: 8px auto 0;
+    }
+    .stage-window.frame-mobile .island { display: block; }
+    .stage-viewport {
+      position: relative; overflow: hidden;
+      background: #ffffff; color: #0f172a; padding: 18px;
+      min-height: 235px;
+    }
+    .stage-window.dark .stage-viewport {
+      background: #0d111a; color: #f8fafc;
+    }
+    .stage-camera {
+      transform-origin: 68% 42%;
+      transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .stage-camera.zoomed { transform: scale(1.38); }
+    .mock-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .mock-title { font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
+    .mock-btn {
+      padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 600;
+      background: #2563eb; color: #fff; border: 0;
+    }
+    .mock-rows { display: flex; flex-direction: column; gap: 8px; }
+    .mock-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 11px; border-radius: 8px; font-size: 12px;
+      background: rgba(15, 23, 42, 0.04); border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    .stage-window.dark .mock-row {
+      background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.08);
+    }
+    .mock-row.target {
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+    }
+    .mock-pill {
+      font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16); color: #10b981;
+    }
+    .spot-scrim {
+      position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(circle at 68% 44%, transparent 18%, rgba(6, 10, 18, 0.42) 70%);
+      opacity: 0; transition: opacity 420ms ease;
+    }
+    .spot-scrim.on { opacity: 1; }
+    .sim-cursor {
+      position: absolute; left: 66%; top: 44%; width: 16px; height: 16px;
+      pointer-events: none; transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
+    }
+    .sim-ripple {
+      position: absolute; left: 66%; top: 44%; width: 34px; height: 34px;
+      margin: -17px 0 0 -17px; border-radius: 50%;
+      border: 2px solid #38bdf8; opacity: 0; transform: scale(0.3); pointer-events: none;
+    }
+    .sim-ripple.pop { animation: ripplePop 520ms ease-out forwards; }
+    @keyframes ripplePop {
+      0% { opacity: 0.95; transform: scale(0.35); }
+      100% { opacity: 0; transform: scale(1.65); }
+    }
+    .sim-hud {
+      position: absolute; right: 12px; bottom: 12px;
+      display: inline-flex; gap: 5px; padding: 5px 8px; border-radius: 9px;
+      background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px); font-family: var(--mono); font-size: 11px; color: #f8fafc;
+      opacity: 0; transform: translateY(4px); transition: 240ms ease;
+    }
+    .sim-hud.on { opacity: 1; transform: translateY(0); }
+    .sim-hud kbd {
+      padding: 2px 6px; border-radius: 5px;
+      background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    /* Code Output Tabs */
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .tab-btn {
+      padding: 7px 12px; border-radius: 9px; font-size: 12.5px; font-weight: 600;
+      background: #090d16; border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .tab-btn.active { background: var(--accent-soft); border-color: rgba(56, 189, 248, 0.5); color: #e0f2fe; }
+    .code-box {
+      position: relative; background: #04070d; border: 1px solid var(--border-strong);
+      border-radius: 12px; padding: 16px; overflow-x: auto;
+    }
+    .code-box pre {
+      font-family: var(--mono); font-size: 12.5px; line-height: 1.6; color: #e2e8f0;
+      white-space: pre;
+    }
+    .copy-btn {
+      position: absolute; top: 10px; right: 10px;
+      padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      background: var(--surface-2); border: 1px solid var(--border-strong); color: #e2e8f0; cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--accent); color: #fff; }
+
+    /* Gallery */
+    .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    @media (max-width: 900px) { .gallery { grid-template-columns: 1fr; } }
+    .g-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 15px; overflow: hidden; display: flex; flex-direction: column;
+    }
+    .g-card img { width: 100%; height: 220px; object-fit: cover; object-position: top; background: #04070d; }
+    .g-body { padding: 16px; }
+    .g-body h3 { font-size: 15.5px; font-weight: 700; margin-bottom: 5px; }
+    .g-body p { font-size: 13.5px; color: var(--muted); }
+
+    footer {
+      border-top: 1px solid var(--border); padding: 32px 0; text-align: center;
+      color: var(--muted); font-size: 13.5px;
+    }
+  </style>
 </head>
 <body>
-<div class="wrap">
   <header>
-    <a class="brand" href="https://github.com/averycraftlab/readme-film"><span class="dot"></span>readme-film <span style="font-weight:500;color:var(--muted)">v0.2.0</span></a>
-    <nav>
-      <a href="#features">Features</a>
-      <a href="#studio">YAML Studio</a>
-      <a href="https://github.com/averycraftlab/og-atelier">og-atelier</a>
-      <a href="https://github.com/averycraftlab/readme-film">GitHub →</a>
-    </nav>
+    <div class="wrap nav">
+      <div class="brand">
+        <div class="brand-dot">R</div>
+        <span>readme-film</span>
+        <span class="ver">v0.3.0</span>
+      </div>
+      <div class="nav-links">
+        <a href="#playground">Studio Playground</a>
+        <a href="#showcase">Showcase</a>
+        <a href="https://github.com/averycraftlab/readme-film#github-action">GitHub Action</a>
+        <a class="btn btn-primary" href="https://github.com/averycraftlab/readme-film">Star on GitHub</a>
+      </div>
+    </div>
   </header>
 
-  <section class="hero">
-    <div class="eyebrow">v0.2.0 · Zero-Config + Spring Physics + Keystroke HUD + Mobile Frame</div>
-    <h1>Turn any app or CLI into a 15-second studio README demo.</h1>
-    <p class="sub">Point one command at any URL, mobile web app, or CLI. Get curved spring cursor physics, frosted-glass macOS keycaps, iPhone bezel framing, and a GitHub-sized GIF automatically.</p>
-    <div class="cmd-bar">
-      <code id="hero-cmd">npx -y github:averycraftlab/readme-film https://your-app.com</code>
-      <button type="button" onclick="copyText('hero-cmd', this)">Copy</button>
-    </div>
-
-    <div class="demo-stage">
-      <div class="demo-tabs" role="tablist">
-        <button class="demo-tab active" data-demo="desktop">Desktop Web (2.1 MB)</button>
-        <button class="demo-tab" data-demo="mobile">iPhone Frame (760 KB)</button>
-        <button class="demo-tab" data-demo="cli">Studio CLI (235 KB)</button>
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow">v0.3.0 · Auto-Zoom · Focus Spotlight · Dual-Theme &lt;picture&gt; · GitHub Action</div>
+      <h1>Screen Studio-grade README demos from one command or GitHub Action.</h1>
+      <p>Record crisp macOS, mobile, and terminal demos with spring cursor physics, automatic camera zoom, feathered spotlight, and light/dark README embeds — so your demo never goes stale.</p>
+      <div class="hero-actions">
+        <button class="quick-cmd" id="copy-action" type="button" title="Copy GitHub Action">
+          <span class="tag">Action</span>
+          <span>uses: averycraftlab/readme-film@v1</span>
+        </button>
+        <button class="quick-cmd" id="copy-cli" type="button" title="Copy CLI command">
+          <span class="tag">CLI</span>
+          <span>npx -y github:averycraftlab/readme-film https://your-app.com --auto-zoom</span>
+        </button>
       </div>
-      <div class="demo-frame">
-        <img id="stage-img" src="assets/demo.gif" alt="readme-film studio demo" />
+      <div class="hero-media">
+        <img src="./assets/demo.gif" alt="readme-film v0.3.0 hero demo with auto-zoom, spotlight, and keystroke HUD" />
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section class="section" id="features">
-    <h2>Built for real README pain points</h2>
-    <p class="lead">Everything that makes Screen Studio clips feel alive — automated, deterministic, and headless on Linux CI.</p>
-    <div class="grid">
-      <div class="card"><h3>Zero-Config Auto Mode</h3><p>Pass any URL or local HTML file. Inspects buttons, tabs, inputs, and ⌘K triggers, records a 10–15s film, and saves an editable <code>readme-film.yaml</code>.</p></div>
-      <div class="card"><h3>Spring Cursor &amp; Camera</h3><p>Curved quadratic bezier pointer motion with spring settle, dual-ring click ripples, and spring-eased focus zoom (1.35x–1.6x).</p></div>
-      <div class="card"><h3>Frosted-Glass Keystroke HUD</h3><p><code>hotkey: Meta+K</code> and <code>press: Enter</code> display tactile macOS keycap pills (<code>⌘ K</code>, <code>↵</code>) cleanly in the lower corner.</p></div>
-      <div class="card"><h3>iPhone Mobile Bezel</h3><p><code>frame: mobile</code> renders a 390×844 viewport inside a titanium bezel with Dynamic Island, side buttons, and home indicator.</p></div>
-      <div class="card"><h3>Smart GitHub Size Budget</h3><p><code>--max-mb</code> runs two-pass <code>ffmpeg</code> palette encoding and progressively tunes FPS/colors/scale until your GIF fits under budget.</p></div>
-      <div class="card"><h3>Instant Doctor Diagnostics</h3><p>Run <code>readme-film doctor</code> to verify Node.js, Playwright Chromium, and ffmpeg with one-line fix commands.</p></div>
-    </div>
-  </section>
-
-  <section class="section" id="studio">
-    <h2>Interactive Storyboard Studio</h2>
-    <p class="lead">Configure your theme, bezel, keystroke HUD, and GitHub GIF budget — copy the CLI command or YAML straight into your repo.</p>
-    <div class="builder">
-      <div class="controls">
-        <div class="field">
-          <label for="f-url">Target URL or HTML</label>
-          <input id="f-url" type="text" value="https://your-app.com" />
-        </div>
-        <div class="field">
-          <label for="f-theme">Studio Backdrop Theme</label>
-          <select id="f-theme">
-            <option value="mineral" selected>mineral — Warm architectural stone</option>
-            <option value="slate">slate — Deep architectural slate</option>
-            <option value="obsidian">obsidian — Matte graphite dark</option>
-            <option value="paper">paper — Swiss editorial paper</option>
-            <option value="midnight">midnight — Deep ink navy</option>
-            <option value="aurora">aurora — Nordic teal-slate</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="f-frame">Device Frame</label>
-          <select id="f-frame">
-            <option value="window" selected>window — macOS studio chrome</option>
-            <option value="mobile">mobile — iPhone titanium bezel (390×844)</option>
-            <option value="none">none — Frameless canvas</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="f-mb">GitHub GIF Budget: <span id="mb-val">3.5</span> MB</label>
-          <input id="f-mb" type="range" min="1.5" max="8" step="0.5" value="3.5" />
-        </div>
-        <div class="check-row">
-          <span>Include ⌘K Keystroke HUD</span>
-          <input id="f-hud" type="checkbox" checked />
-        </div>
+    <section id="playground">
+      <div class="sec-head">
+        <h2>Interactive Storyboard &amp; GitHub Action Playground</h2>
+        <p>Tune frame, theme, camera zoom, spotlight, and dual-theme mode — then copy your CLI command, YAML storyboard, GitHub Action workflow, or README embed in one click.</p>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:14px">
-        <div class="output-box">
-          <div class="output-head"><span>One-command zero-config CLI</span><button type="button" onclick="copyText('out-cli', this)">Copy</button></div>
-          <pre id="out-cli"></pre>
+      <div class="studio">
+        <div class="panel">
+          <div class="field">
+            <label class="label" for="cfg-url">Target URL or HTML</label>
+            <input class="input" id="cfg-url" type="text" value="https://your-app.com" />
+          </div>
+
+          <div class="field">
+            <div class="label">Frame Bezel</div>
+            <div class="pill-row" id="frame-pills">
+              <button class="chip active" data-frame="macos" type="button">macos</button>
+              <button class="chip" data-frame="browser" type="button">browser</button>
+              <button class="chip" data-frame="mobile" type="button">mobile</button>
+              <button class="chip" data-frame="minimal" type="button">minimal</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label">Backdrop Theme</div>
+            <div class="pill-row" id="theme-pills">
+              <button class="chip active" data-theme="auto" type="button">auto</button>
+              <button class="chip" data-theme="mineral" type="button">mineral</button>
+              <button class="chip" data-theme="obsidian" type="button">obsidian</button>
+              <button class="chip" data-theme="slate" type="button">slate</button>
+              <button class="chip" data-theme="paper" type="button">paper</button>
+              <button class="chip" data-theme="midnight" type="button">midnight</button>
+              <button class="chip" data-theme="aurora" type="button">aurora</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label">Studio Effects</div>
+            <div class="toggle-list">
+              <label class="toggle"><span>Auto-Zoom on clicks &amp; typing</span><input id="opt-zoom" type="checkbox" checked /></label>
+              <label class="toggle"><span>Focus Spotlight vignette</span><input id="opt-spot" type="checkbox" checked /></label>
+              <label class="toggle"><span>Dual-Theme (&lt;picture&gt; embed)</span><input id="opt-dual" type="checkbox" /></label>
+              <label class="toggle"><span>Keystroke HUD (⌘ K)</span><input id="opt-hud" type="checkbox" checked /></label>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label">Export Formats</div>
+            <div class="pill-row" id="fmt-pills">
+              <button class="chip active" data-fmt="gif" type="button">GIF</button>
+              <button class="chip active" data-fmt="mp4" type="button">MP4</button>
+              <button class="chip" data-fmt="webm" type="button">WebM</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label"><span>GIF Size Budget</span><span id="mb-val">3.5 MB</span></div>
+            <input id="opt-mb" type="range" min="1.5" max="5.0" step="0.5" value="3.5" />
+          </div>
         </div>
-        <div class="output-box">
-          <div class="output-head"><span>readme-film.yaml</span><button type="button" onclick="copyText('out-yaml', this)">Copy</button></div>
-          <pre id="out-yaml"></pre>
+
+        <div class="stage-wrap">
+          <div class="panel">
+            <div class="stage-bar">
+              <div style="font-size:13px;font-weight:650;color:#cbd5e1;">Live Preview Stage</div>
+              <div class="pill-row">
+                <button class="chip active" id="mode-light" type="button">Light Preview</button>
+                <button class="chip" id="mode-dark" type="button">Dark Preview</button>
+                <button class="chip" id="replay-btn" type="button">▶ Replay Zoom</button>
+              </div>
+            </div>
+
+            <div class="stage-canvas" id="stage-canvas">
+              <div class="stage-window" id="stage-window">
+                <div class="island"></div>
+                <div class="stage-titlebar" id="stage-titlebar">
+                  <div class="lights"><i></i><i></i><i></i></div>
+                  <div class="url-bar" id="stage-url">your-app.com</div>
+                  <div style="width:36px;"></div>
+                </div>
+                <div class="stage-viewport">
+                  <div class="stage-camera" id="stage-camera">
+                    <div class="mock-head">
+                      <div class="mock-title">Release v0.3.0</div>
+                      <button class="mock-btn" type="button">⌘ K</button>
+                    </div>
+                    <div class="mock-rows">
+                      <div class="mock-row"><span>Drop-in GitHub Action (@v1)</span><span class="mock-pill">Shipped</span></div>
+                      <div class="mock-row target"><span>Auto-zoom + focus spotlight</span><span class="mock-pill">Focused</span></div>
+                      <div class="mock-row"><span>Dual-theme &lt;picture&gt; embed</span><span class="mock-pill">Ready</span></div>
+                    </div>
+                  </div>
+                  <div class="spot-scrim" id="spot-scrim"></div>
+                  <svg class="sim-cursor" id="sim-cursor" viewBox="0 0 24 24">
+                    <path d="M4 2 L4 18 L8 14.5 L11 21 L13.5 19.8 L10.5 13.4 L16 13.4 Z" fill="#111827" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+                  </svg>
+                  <div class="sim-ripple" id="sim-ripple"></div>
+                  <div class="sim-hud" id="sim-hud"><kbd>⌘</kbd><kbd>K</kbd></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="tabs" id="out-tabs">
+              <button class="tab-btn active" data-tab="cli" type="button">CLI One-Liner</button>
+              <button class="tab-btn" data-tab="yaml" type="button">readme-film.yaml</button>
+              <button class="tab-btn" data-tab="action" type="button">GitHub Action</button>
+              <button class="tab-btn" data-tab="embed" type="button">README Embed</button>
+            </div>
+            <div class="code-box">
+              <button class="copy-btn" id="copy-out" type="button">Copy</button>
+              <pre id="code-out"></pre>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
+
+    <section id="showcase">
+      <div class="sec-head">
+        <h2>Recorded with readme-film v0.3.0</h2>
+        <p>Every asset below was rendered directly from a local HTML app or shell command with zero manual video editing.</p>
+      </div>
+      <div class="gallery">
+        <article class="g-card">
+          <img src="./assets/demo.gif" alt="Web app hero demo" />
+          <div class="g-body">
+            <h3>Web App · Auto-Zoom + Spotlight</h3>
+            <p>macOS window chrome, curved spring cursor, feathered focus spotlight, keystroke HUD, 3.36 MB GIF.</p>
+          </div>
+        </article>
+        <article class="g-card">
+          <img src="./assets/mobile-demo.gif" alt="Mobile app bezel demo" />
+          <div class="g-body">
+            <h3>Mobile Web · iPhone Bezel</h3>
+            <p>390×844 viewport wrapped in a titanium bezel with Dynamic Island, spotlight zoom, 0.90 MB GIF.</p>
+          </div>
+        </article>
+        <article class="g-card">
+          <img src="./assets/cli-demo.gif" alt="Terminal CLI demo" />
+          <div class="g-body">
+            <h3>Terminal CLI · True-Color ANSI</h3>
+            <p>Runs real shell commands, preserves ANSI colors, and renders crisp terminal typing in 235 KB.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
 
   <footer>
-    <div>MIT License · Built by <a href="https://github.com/averycraftlab">Avery Craft Lab</a></div>
-    <div>Check setup anytime: <code>npx -y github:averycraftlab/readme-film doctor</code></div>
+    <div class="wrap">
+      Built by <a href="https://github.com/averycraftlab" style="color:#e2e8f0;font-weight:600;">Avery Craft Lab</a> · MIT License ·
+      <a href="https://github.com/averycraftlab/readme-film" style="color:#7dd3fc;">GitHub Repository</a>
+    </div>
   </footer>
-</div>
-<script>
-const demos = {
-  desktop: { src: "assets/demo.gif", cls: "" },
-  mobile: { src: "assets/mobile-demo.gif", cls: "mobile" },
-  cli: { src: "assets/cli-demo.gif", cls: "" },
-};
-document.querySelectorAll(".demo-tab").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".demo-tab").forEach(b => b.classList.toggle("active", b === btn));
-    const d = demos[btn.dataset.demo];
-    const img = document.getElementById("stage-img");
-    img.src = d.src;
-    img.className = d.cls;
-  });
-});
 
-function updateStudio() {
-  const url = document.getElementById("f-url").value.trim() || "https://your-app.com";
-  const theme = document.getElementById("f-theme").value;
-  const frame = document.getElementById("f-frame").value;
-  const mb = document.getElementById("f-mb").value;
-  const hud = document.getElementById("f-hud").checked;
-  document.getElementById("mb-val").textContent = mb;
+  <script>
+    const state = {
+      url: "https://your-app.com",
+      frame: "macos",
+      theme: "auto",
+      autoZoom: true,
+      spotlight: true,
+      dualTheme: false,
+      hud: true,
+      formats: ["gif", "mp4"],
+      maxMb: 3.5,
+      previewDark: false,
+      tab: "cli",
+    };
 
-  const flags = [`--theme ${theme}`, frame !== "window" ? `--frame ${frame}` : "", `--max-mb ${mb}`, !hud ? "--no-hud" : ""].filter(Boolean).join(" ");
-  document.getElementById("out-cli").textContent = `npx -y github:averycraftlab/readme-film ${url} ${flags}`;
+    const BACKDROPS = {
+      auto: "linear-gradient(135deg, #e7dfd5 0%, #d4cec4 100%)",
+      mineral: "linear-gradient(135deg, #e7dfd5 0%, #d5cec4 100%)",
+      paper: "linear-gradient(135deg, #f5f5f4 0%, #e7e5e4 100%)",
+      obsidian: "linear-gradient(135deg, #0b0f1a 0%, #171f33 100%)",
+      slate: "linear-gradient(135deg, #1e293b 0%, #0f172a 100%)",
+      midnight: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)",
+      aurora: "linear-gradient(135deg, #0f172a 0%, #134e4a 52%, #1e1b4b 100%)",
+    };
 
-  const yaml = [
-    "name: hero-demo",
-    "type: browser",
-    `theme: ${theme}`,
-    frame !== "window" ? `frame: ${frame}` : null,
-    `url: ${url}`,
-    `width: ${frame === "mobile" ? 680 : 1120}`,
-    "fps: 16",
-    `maxMb: ${mb}`,
-    !hud ? "keystrokeHud: false" : null,
-    "steps:",
-    "  - caption: Meet your app in 15 seconds",
-    "  - pause: 0.9",
-    "  - click: \"#primary-action\"",
-    hud ? "  - hotkey: Meta+K" : null,
-    "  - zoom:",
-    "      selector: \"#primary-action\"",
-    "      scale: 1.38",
-    "      duration: 0.65",
-    "  - pause: 0.7",
-    "  - zoom:",
-    "      scale: 1",
-    "      duration: 0.55",
-    "  - caption: Studio GIF ready for GitHub",
-    "  - pause: 1.1",
-  ].filter(Boolean).join("\n");
-  document.getElementById("out-yaml").textContent = yaml;
-}
+    function hostOf(url) {
+      try { return new URL(url).host || url; } catch { return url || "your-app.com"; }
+    }
 
-["f-url","f-theme","f-frame","f-mb","f-hud"].forEach(id => {
-  document.getElementById(id).addEventListener("input", updateStudio);
-  document.getElementById(id).addEventListener("change", updateStudio);
-});
-updateStudio();
+    function buildOutputs() {
+      const fmts = state.formats.length ? state.formats.join(",") : "gif";
+      const cliParts = [
+        "npx -y github:averycraftlab/readme-film",
+        state.url || "https://your-app.com",
+        `--frame ${state.frame}`,
+        `--theme ${state.theme}`,
+        state.autoZoom ? "--auto-zoom" : "--no-auto-zoom",
+        state.spotlight ? "--spotlight" : null,
+        state.dualTheme ? "--dual-theme" : null,
+        !state.hud ? "--no-hud" : null,
+        `--format ${fmts}`,
+        `--max-mb ${state.maxMb}`,
+        "--out docs/assets/demo.gif",
+        "--embed",
+      ].filter(Boolean);
 
-function copyText(id, btn) {
-  navigator.clipboard.writeText(document.getElementById(id).textContent);
-  const old = btn.textContent;
-  btn.textContent = "Copied!";
-  setTimeout(() => { btn.textContent = old; }, 1400);
-}
-</script>
+      const yaml = [
+        "name: product-demo",
+        `url: ${state.url || "https://your-app.com"}`,
+        `frame: ${state.frame}`,
+        `theme: ${state.theme}`,
+        `dualTheme: ${state.dualTheme}`,
+        `keystrokeHud: ${state.hud}`,
+        `maxMb: ${state.maxMb}`,
+        `formats: [${state.formats.join(", ") || "gif"}]`,
+        "camera:",
+        `  autoZoom: ${state.autoZoom}`,
+        "  zoomScale: 1.36",
+        `  spotlight: ${state.spotlight}`,
+        "steps:",
+        '  - caption: "Ship studio demos in one command"',
+        '  - click: "#primary-action"',
+        '  - hotkey: "Meta+K"',
+        "  - pause: 1.0",
+      ].join("\n");
+
+      const action = [
+        "name: Update README Demo",
+        "on:",
+        "  push:",
+        "    branches: [main]",
+        "  workflow_dispatch:",
+        "",
+        "jobs:",
+        "  demo:",
+        "    runs-on: ubuntu-latest",
+        "    permissions:",
+        "      contents: write",
+        "    steps:",
+        "      - uses: actions/checkout@v4",
+        "      - uses: averycraftlab/readme-film@v1",
+        "        with:",
+        `          url: ${state.url || "https://your-app.com"}`,
+        "          out: docs/assets/demo.gif",
+        `          formats: ${fmts}`,
+        `          frame: ${state.frame}`,
+        `          theme: ${state.theme}`,
+        `          dual-theme: "${state.dualTheme}"`,
+        `          auto-zoom: "${state.autoZoom}"`,
+        `          spotlight: "${state.spotlight}"`,
+        `          max-mb: "${state.maxMb}"`,
+        '          commit: "true"',
+      ].join("\n");
+
+      const embed = state.dualTheme
+        ? [
+            "<picture>",
+            '  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/demo-dark.gif" />',
+            '  <source media="(prefers-color-scheme: light)" srcset="./docs/assets/demo-light.gif" />',
+            '  <img alt="Product Demo" src="./docs/assets/demo-light.gif" />',
+            "</picture>",
+          ].join("\n")
+        : state.formats.includes("gif")
+          ? "![Product Demo](./docs/assets/demo.gif)"
+          : '<video src="./docs/assets/demo.mp4" poster="./docs/assets/poster.png" autoplay loop muted playsinline></video>';
+
+      return { cli: cliParts.join(" \\\n  "), yaml, action, embed };
+    }
+
+    function render() {
+      const canvas = document.getElementById("stage-canvas");
+      const win = document.getElementById("stage-window");
+      const bar = document.getElementById("stage-titlebar");
+      const urlEl = document.getElementById("stage-url");
+
+      const effectiveTheme = state.theme === "auto" ? (state.previewDark ? "obsidian" : "mineral") : state.theme;
+      canvas.style.background = BACKDROPS[effectiveTheme] || BACKDROPS.mineral;
+      win.className = "stage-window" + (state.previewDark ? " dark" : "") + (state.frame === "mobile" ? " frame-mobile" : state.frame === "minimal" ? " frame-minimal" : "");
+      bar.style.display = (state.frame === "mobile" || state.frame === "minimal") ? "none" : "flex";
+      urlEl.textContent = state.frame === "browser" ? (state.url || "https://your-app.com") : hostOf(state.url);
+
+      const outs = buildOutputs();
+      document.getElementById("code-out").textContent = outs[state.tab];
+      document.getElementById("mb-val").textContent = `${state.maxMb.toFixed(1)} MB`;
+    }
+
+    let animTimer;
+    function playZoomCycle() {
+      const cam = document.getElementById("stage-camera");
+      const spot = document.getElementById("spot-scrim");
+      const rip = document.getElementById("sim-ripple");
+      const hud = document.getElementById("sim-hud");
+
+      cam.classList.remove("zoomed");
+      spot.classList.remove("on");
+      rip.classList.remove("pop");
+      hud.classList.remove("on");
+      void rip.offsetWidth;
+
+      setTimeout(() => {
+        rip.classList.add("pop");
+        if (state.autoZoom) cam.classList.add("zoomed");
+        if (state.autoZoom && state.spotlight) spot.classList.add("on");
+        if (state.hud) hud.classList.add("on");
+      }, 280);
+
+      clearTimeout(animTimer);
+      animTimer = setTimeout(() => {
+        cam.classList.remove("zoomed");
+        spot.classList.remove("on");
+        hud.classList.remove("on");
+      }, 2300);
+    }
+
+    document.getElementById("cfg-url").addEventListener("input", (e) => { state.url = e.target.value; render(); });
+    document.querySelectorAll("#frame-pills .chip").forEach((b) => b.addEventListener("click", () => {
+      state.frame = b.dataset.frame;
+      document.querySelectorAll("#frame-pills .chip").forEach((x) => x.classList.toggle("active", x === b));
+      render();
+    }));
+    document.querySelectorAll("#theme-pills .chip").forEach((b) => b.addEventListener("click", () => {
+      state.theme = b.dataset.theme;
+      document.querySelectorAll("#theme-pills .chip").forEach((x) => x.classList.toggle("active", x === b));
+      render();
+    }));
+    document.querySelectorAll("#fmt-pills .chip").forEach((b) => b.addEventListener("click", () => {
+      const f = b.dataset.fmt;
+      if (state.formats.includes(f)) {
+        if (state.formats.length > 1) state.formats = state.formats.filter((x) => x !== f);
+      } else {
+        state.formats.push(f);
+      }
+      document.querySelectorAll("#fmt-pills .chip").forEach((x) => x.classList.toggle("active", state.formats.includes(x.dataset.fmt)));
+      render();
+    }));
+    document.getElementById("opt-zoom").addEventListener("change", (e) => { state.autoZoom = e.target.checked; render(); playZoomCycle(); });
+    document.getElementById("opt-spot").addEventListener("change", (e) => { state.spotlight = e.target.checked; render(); playZoomCycle(); });
+    document.getElementById("opt-dual").addEventListener("change", (e) => { state.dualTheme = e.target.checked; render(); });
+    document.getElementById("opt-hud").addEventListener("change", (e) => { state.hud = e.target.checked; render(); playZoomCycle(); });
+    document.getElementById("opt-mb").addEventListener("input", (e) => { state.maxMb = Number(e.target.value); render(); });
+    document.getElementById("mode-light").addEventListener("click", () => {
+      state.previewDark = false;
+      document.getElementById("mode-light").classList.add("active");
+      document.getElementById("mode-dark").classList.remove("active");
+      render();
+    });
+    document.getElementById("mode-dark").addEventListener("click", () => {
+      state.previewDark = true;
+      document.getElementById("mode-dark").classList.add("active");
+      document.getElementById("mode-light").classList.remove("active");
+      render();
+    });
+    document.getElementById("replay-btn").addEventListener("click", playZoomCycle);
+    document.querySelectorAll("#out-tabs .tab-btn").forEach((b) => b.addEventListener("click", () => {
+      state.tab = b.dataset.tab;
+      document.querySelectorAll("#out-tabs .tab-btn").forEach((x) => x.classList.toggle("active", x === b));
+      render();
+    }));
+
+    function wireCopy(btnId, textFn) {
+      const btn = document.getElementById(btnId);
+      btn.addEventListener("click", async () => {
+        await navigator.clipboard.writeText(textFn());
+        const prev = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = prev; }, 1400);
+      });
+    }
+    wireCopy("copy-out", () => document.getElementById("code-out").textContent);
+    wireCopy("copy-action", () => "uses: averycraftlab/readme-film@v1");
+    wireCopy("copy-cli", () => "npx -y github:averycraftlab/readme-film https://your-app.com --auto-zoom --spotlight");
+
+    render();
+    setTimeout(playZoomCycle, 500);
+    setInterval(playZoomCycle, 4200);
+  </script>
 </body>
 </html>

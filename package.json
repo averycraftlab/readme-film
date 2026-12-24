@@ -1,7 +1,7 @@
 {
   "name": "readme-film",
-  "version": "0.2.0",
-  "description": "Turn any app or CLI into a 15-second studio README demo in one command.",
+  "version": "0.3.0",
+  "description": "Screen Studio-grade README demos from one command or GitHub Action — auto-zoom, spotlight, dual-theme, GIF/MP4/WebM.",
   "type": "module",
   "license": "MIT",
   "author": "wei",
@@ -40,10 +40,12 @@
     "readme",
     "gif",
     "demo",
-    "screenshot",
+    "screen-studio",
+    "github-action",
     "playwright",
     "cli",
     "mp4",
+    "webm",
     "documentation",
     "agent-skill",
     "github"

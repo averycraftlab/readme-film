@@ -156,7 +156,7 @@
       <div>
         <div class="brand"><div class="brand-mark">L</div><span>Lumen Studio</span></div>
         <div class="nav-section">Workspace</div>
-        <button class="nav-item active" data-view="release"><span>Release v0.2</span><span class="nav-pill" id="open-count">3</span></button>
+        <button class="nav-item active" data-view="release"><span>Release v0.3</span><span class="nav-pill" id="open-count">3</span></button>
         <button class="nav-item" data-view="design"><span>Motion Specs</span><span class="nav-pill">4</span></button>
         <button class="nav-item" data-view="exports"><span>README Exports</span><span class="nav-pill">GIF</span></button>
       </div>
@@ -165,11 +165,11 @@
       </div>
     </aside>
     <main class="main">
-      <div class="toast" id="toast"><span class="toast-dot"></span><span id="toast-text">v0.2.0 shipped — demo.gif under 3.5 MB</span></div>
+      <div class="toast" id="toast"><span class="toast-dot"></span><span id="toast-text">v0.3.0 shipped — CLI + GitHub Action live</span></div>
       <div class="topbar">
         <div class="heading">
-          <h1>Release v0.2.0</h1>
-          <p>Spring cursor physics, keystroke HUD, and zero-config studio capture.</p>
+          <h1>Release v0.3.0</h1>
+          <p>Auto-zoom, focus spotlight, dual-theme & GitHub Action.</p>
         </div>
         <button class="cmd-trigger" id="cmd-trigger" type="button" data-hotkey="Meta+K">
           <span>Quick commands...</span><span><kbd>⌘</kbd> <kbd>K</kbd></span>
@@ -184,12 +184,12 @@
       <section class="metrics">
         <div class="card">
           <div class="card-head"><span>Release readiness</span><span id="readiness-pct">75%</span></div>
-          <div class="card-sub" id="readiness-sub">Spring camera, mobile bezel, and smart GitHub GIF budget verified.</div>
+          <div class="card-sub" id="readiness-sub">Auto-zoom, spotlight, dual-theme & Action verified.</div>
           <div class="bar"><div class="bar-fill" id="readiness-bar"></div></div>
         </div>
         <div class="card">
           <div class="card-head"><span>Studio output</span><span style="color:var(--muted);font-weight:500;">16 fps</span></div>
-          <div class="card-sub">GIF &lt; 3.5 MB · H.264 MP4 · 2x Poster</div>
+          <div class="card-sub">GIF &lt; 3.5 MB · MP4 · WebM · &lt;picture&gt;</div>
           <div class="status-chip" id="export-chip"><span class="dot"></span><span id="export-text">Ready to ship</span></div>
         </div>
       </section>
@@ -207,13 +207,13 @@
   </div>
   <script>
     const items = [
-      { id: "LUM-201", title: "Spring-physics curved cursor & dual-ring ripple", status: "review", badge: "In Review" },
-      { id: "LUM-202", title: "Frosted-glass macOS keystroke HUD for hotkeys", status: "review", badge: "In Review" },
-      { id: "LUM-203", title: "Zero-config URL auto-storyboard & YAML export", status: "active", badge: "Active" },
-      { id: "LUM-204", title: "Two-pass ffmpeg GitHub 5 MB GIF size budget", status: "shipped", badge: "Shipped" },
+      { id: "LUM-301", title: "Drop-in GitHub Action (uses: averycraftlab/readme-film@v1)", status: "review", badge: "In Review" },
+      { id: "LUM-302", title: "Screen Studio auto-zoom & feathered focus spotlight", status: "review", badge: "In Review" },
+      { id: "LUM-303", title: "Dual-theme light/dark auto-recording + <picture> embed", status: "active", badge: "Active" },
+      { id: "LUM-304", title: "Multi-format GIF, H.264 MP4 & VP9 WebM export", status: "shipped", badge: "Shipped" },
     ];
     const commands = [
-      { id: "ship", title: "Ship v0.2.0 release", hint: "↵" },
+      { id: "ship", title: "Ship v0.3.0 release", hint: "↵" },
       { id: "theme", title: "Switch workspace to Graphite theme", hint: "T" },
       { id: "export", title: "Export studio GIF + 2x poster", hint: "E" },
     ];
@@ -265,7 +265,7 @@
       document.getElementById("readiness-bar").classList.add("full");
       document.getElementById("readiness-sub").textContent = "All checks passed — demo.gif, demo.mp4, and 2x poster exported.";
       document.getElementById("export-chip").classList.add("live");
-      document.getElementById("export-text").textContent = "v0.2.0 live";
+      document.getElementById("export-text").textContent = "v0.3.0 live";
       document.getElementById("toast").classList.add("show");
     }
     function toggleTheme() {
@@ -293,6 +293,10 @@
       else if (e.key === "Escape" && paletteOpen) { e.preventDefault(); closePalette(); }
       else if (e.key === "Enter" && paletteOpen) { e.preventDefault(); executeTopCommand(); }
     });
+    if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      document.body.classList.add("graphite");
+      document.getElementById("theme-label").textContent = "Graphite";
+    }
     renderList();
   </script>
 </body>
