@@ -5,7 +5,7 @@
 **一行命令或一个 GitHub Action，自动录制 Screen Studio 级 README 演示视频——永不过时。**
 
 [![CI](https://github.com/averycraftlab/readme-film/actions/workflows/ci.yml/badge.svg)](https://github.com/averycraftlab/readme-film/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/averycraftlab/readme-film?color=0ea5e9)](https://github.com/averycraftlab/readme-film/releases/tag/v0.3.1)
+[![Release](https://img.shields.io/github/v/release/averycraftlab/readme-film?color=0ea5e9)](https://github.com/averycraftlab/readme-film/releases/tag/v0.4.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![在线工作室](https://img.shields.io/badge/playground-live-10b981)](https://averycraftlab.github.io/readme-film/)
 
@@ -13,7 +13,7 @@
 
 <br />
 
-![readme-film v0.3.0 演示](./docs/assets/demo.gif)
+![readme-film v0.4.0 演示](./docs/assets/demo.gif)
 
 </div>
 
@@ -36,7 +36,15 @@
 ### 1. 一行 CLI（零配置）
 
 ```bash
-npx -y github:averycraftlab/readme-film https://your-app.com --auto-zoom --spotlight --embed
+# 录制线上页面：自动缩放 + 聚光灯 + 清理 Cookie/客服浮窗 + 自动写入 README
+npx -y github:averycraftlab/readme-film https://your-app.com --auto-zoom --spotlight --clean --inject README.md
+
+# 一键拉起本地开发服务器录制，录完自动清理整个进程组
+npx -y github:averycraftlab/readme-film http://127.0.0.1:5173 --serve "npm run dev" --wait-for "#app" --clean
+
+# 扫描页面自动生成可编辑分镜，并用 --fast 草稿模式 2 秒快速迭代
+npx -y github:averycraftlab/readme-film init --from http://127.0.0.1:5173 --serve "npm run dev"
+npx -y github:averycraftlab/readme-film --fast
 ```
 
 自动探索页面交互元素、录制工作室级动画、按体积预算压缩 GIF、导出可编辑 `readme-film.yaml`，并输出可直接粘贴的 README 代码。
@@ -51,6 +59,9 @@ npx -y github:averycraftlab/readme-film https://your-app.com --auto-zoom --spotl
     url: https://your-app.com # 或 config: readme-film.yaml
     out: docs/assets/demo.gif
     auto-zoom: "true"
+    serve: "npm run dev"        # 可选：自动启动并安全回收本地开发服务器
+    clean: "true"               # 等待字体加载、自动关闭 Cookie 横幅与客服浮窗
+    inject-readme: README.md    # 幂等更新 <!-- readme-film:start/end --> 标记区
     commit: "true"
 ```
 

@@ -198,6 +198,47 @@ function parseCamera(raw: unknown): CameraConfig | undefined {
   };
 }
 
+
+function parseServe(raw: unknown): import("../types.js").ServeConfig | undefined {
+  if (!raw) return undefined;
+  if (typeof raw === "string") {
+    return { command: raw };
+  }
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    throw new FilmError('Storyboard field "serve" must be a command string or object');
+  }
+  const cfg = raw as Record<string, unknown>;
+  const command = String(cfg.command ?? "").trim();
+  if (!command) {
+    throw new FilmError('Storyboard field "serve.command" is required');
+  }
+  const timeoutRaw = cfg.timeoutMs ?? cfg.timeout_ms;
+  const readyRaw = cfg.readySelector ?? cfg.ready_selector;
+  return {
+    command,
+    url: typeof cfg.url === "string" ? cfg.url : undefined,
+    readySelector: typeof readyRaw === "string" ? readyRaw : undefined,
+    timeoutMs: timeoutRaw === undefined ? undefined : Math.max(1000, asNumber(timeoutRaw, "serve.timeoutMs")),
+  };
+}
+
+function parseCapture(raw: unknown): import("../types.js").CaptureConfig | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const cfg = raw as Record<string, unknown>;
+  const waitRaw = cfg.waitFor ?? cfg.wait_for;
+  let hide: string[] | undefined;
+  if (Array.isArray(cfg.hide)) {
+    hide = cfg.hide.map(String).map((s) => s.trim()).filter(Boolean);
+  } else if (typeof cfg.hide === "string") {
+    hide = cfg.hide.split(",").map((s) => s.trim()).filter(Boolean);
+  }
+  return {
+    clean: cfg.clean === undefined ? undefined : Boolean(cfg.clean),
+    hide,
+    waitFor: typeof waitRaw === "string" ? waitRaw : undefined,
+  };
+}
+
 export function parseStoryboardObject(raw: unknown, sourcePath?: string): Storyboard {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     throw new FilmError("Storyboard root must be a YAML or JSON object");
@@ -254,9 +295,11 @@ export function parseStoryboardObject(raw: unknown, sourcePath?: string): Storyb
         ? 5
         : asNumber(data.maxMb ?? data.max_mb, "maxMb"),
     camera: parseCamera(data.camera),
+    serve: parseServe(data.serve),
+    capture: parseCapture(data.capture),
     dualTheme: Boolean(data.dualTheme ?? data.dual_theme ?? false),
     formats,
-    url: typeof data.url === "string" ? data.url : undefined,
+    url: typeof data.url === "string" ? data.url : parseServe(data.serve)?.url,
     viewport,
     preset,
     caption: typeof data.caption === "string" ? data.caption : undefined,

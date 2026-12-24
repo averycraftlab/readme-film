@@ -47,6 +47,34 @@ inputs:
     description: "Maximum GIF size budget in MB for fast GitHub README loading"
     required: false
     default: "4.5"
+  serve:
+    description: "Dev server command to start before recording and cleanly terminate afterward (e.g. npm run dev)"
+    required: false
+    default: ""
+  serve-timeout:
+    description: "Milliseconds to wait for the dev server URL to become ready"
+    required: false
+    default: "30000"
+  wait-for:
+    description: "CSS selector to wait for before capturing frame 0"
+    required: false
+    default: ""
+  clean:
+    description: "Wait for fonts, auto-dismiss cookie consent banners, and hide common chat widgets"
+    required: false
+    default: "true"
+  hide:
+    description: "Comma-separated CSS selectors to hide during recording"
+    required: false
+    default: ""
+  inject-readme:
+    description: "README file path to idempotently update between <!-- readme-film:start/end --> markers"
+    required: false
+    default: ""
+  inject-id:
+    description: "Optional marker id for multiple demos in one README (<!-- readme-film:start:<id> -->)"
+    required: false
+    default: ""
   commit:
     description: "Automatically commit and push updated demo assets when files change"
     required: false
@@ -131,6 +159,13 @@ runs:
         INPUT_AUTO_ZOOM: ${{ inputs.auto-zoom }}
         INPUT_SPOTLIGHT: ${{ inputs.spotlight }}
         INPUT_MAX_MB: ${{ inputs.max-mb }}
+        INPUT_SERVE: ${{ inputs.serve }}
+        INPUT_SERVE_TIMEOUT: ${{ inputs.serve-timeout }}
+        INPUT_WAIT_FOR: ${{ inputs.wait-for }}
+        INPUT_CLEAN: ${{ inputs.clean }}
+        INPUT_HIDE: ${{ inputs.hide }}
+        INPUT_INJECT_README: ${{ inputs.inject-readme }}
+        INPUT_INJECT_ID: ${{ inputs.inject-id }}
       run: |
         ARGS=()
         if [ -n "$INPUT_CONFIG" ]; then
@@ -161,6 +196,29 @@ runs:
         fi
         if [ -n "$INPUT_MAX_MB" ]; then
           ARGS+=(--max-mb "$INPUT_MAX_MB")
+        fi
+        if [ -n "$INPUT_SERVE" ]; then
+          ARGS+=(--serve "$INPUT_SERVE")
+        fi
+        if [ -n "$INPUT_SERVE_TIMEOUT" ]; then
+          ARGS+=(--serve-timeout "$INPUT_SERVE_TIMEOUT")
+        fi
+        if [ -n "$INPUT_WAIT_FOR" ]; then
+          ARGS+=(--wait-for "$INPUT_WAIT_FOR")
+        fi
+        if [ "$INPUT_CLEAN" = "true" ]; then
+          ARGS+=(--clean)
+        elif [ "$INPUT_CLEAN" = "false" ]; then
+          ARGS+=(--no-clean)
+        fi
+        if [ -n "$INPUT_HIDE" ]; then
+          ARGS+=(--hide "$INPUT_HIDE")
+        fi
+        if [ -n "$INPUT_INJECT_README" ]; then
+          ARGS+=(--inject "$INPUT_INJECT_README")
+        fi
+        if [ -n "$INPUT_INJECT_ID" ]; then
+          ARGS+=(--inject-id "$INPUT_INJECT_ID")
         fi
         ARGS+=(--github-output "$GITHUB_OUTPUT")
         if [ -n "$INPUT_URL" ]; then

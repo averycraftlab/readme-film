@@ -5,7 +5,7 @@
 **Screen Studio-grade README demos from one command or GitHub Action — never goes stale.**
 
 [![CI](https://github.com/averycraftlab/readme-film/actions/workflows/ci.yml/badge.svg)](https://github.com/averycraftlab/readme-film/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/averycraftlab/readme-film?color=0ea5e9)](https://github.com/averycraftlab/readme-film/releases/tag/v0.3.1)
+[![Release](https://img.shields.io/github/v/release/averycraftlab/readme-film?color=0ea5e9)](https://github.com/averycraftlab/readme-film/releases/tag/v0.4.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Studio Playground](https://img.shields.io/badge/playground-live-10b981)](https://averycraftlab.github.io/readme-film/)
 
@@ -13,7 +13,7 @@
 
 <br />
 
-![readme-film v0.3.0 hero demo](./docs/assets/demo.gif)
+![readme-film v0.4.0 hero demo](./docs/assets/demo.gif)
 
 </div>
 
@@ -33,10 +33,18 @@ Every open-source README needs a crisp 15-second demo — and every manual scree
 
 ## Three fastest ways to use it
 
-### 1. One-command CLI (zero config)
+### 1. One-command CLI (zero config — even with a local dev server)
 
 ```bash
-npx -y github:averycraftlab/readme-film https://your-app.com --auto-zoom --spotlight --embed
+# Record any live URL with auto-zoom, spotlight, cookie-banner cleanup & README auto-inject
+npx -y github:averycraftlab/readme-film https://your-app.com --auto-zoom --spotlight --clean --inject README.md
+
+# Or spin up your local dev server automatically, record, and cleanly tear it down
+npx -y github:averycraftlab/readme-film http://127.0.0.1:5173 --serve "npm run dev" --wait-for "#app" --clean
+
+# Generate a tailored storyboard from a live page, then iterate in ~2s with --fast
+npx -y github:averycraftlab/readme-film init --from http://127.0.0.1:5173 --serve "npm run dev"
+npx -y github:averycraftlab/readme-film --fast
 ```
 
 Auto-discovers interactive elements, records a smooth studio walkthrough, keeps the GIF under your GitHub size budget, saves an editable `readme-film.yaml`, and prints the ready-to-paste README snippet.
@@ -51,6 +59,9 @@ Add `.github/workflows/readme-film.yml` to keep your README demo automatically u
     url: https://your-app.com # or config: readme-film.yaml
     out: docs/assets/demo.gif
     auto-zoom: "true"
+    serve: "npm run dev"        # optional: starts & cleanly stops your local dev server
+    clean: "true"               # waits for fonts, dismisses cookie banners & chat widgets
+    inject-readme: README.md    # idempotently updates <!-- readme-film:start/end -->
     commit: "true"
 ```
 
@@ -146,7 +157,7 @@ Try the [Interactive Storyboard &amp; GitHub Action Playground →](https://aver
 ```yaml
 name: product-hero
 url: ./index.html
-title: Lumen Studio — Release v0.3.0
+title: Lumen Studio — Release v0.4.0
 frame: macos        # macos | browser | mobile | minimal
 theme: auto         # auto | mineral | obsidian | slate | paper | midnight | aurora
 dualTheme: false
@@ -169,7 +180,7 @@ steps:
       duration: 0.6
   - type:
       selector: "#palette-input"
-      text: "Ship v0.3.0"
+      text: "Ship v0.4.0"
       zoom: false
   - press: Enter
   - zoom:
@@ -193,6 +204,16 @@ steps:
 | `--theme <auto|mineral|obsidian|slate|paper|midnight|aurora>` | Studio backdrop preset |
 | `--max-mb <n>` | Auto-tune GIF palette/fps/width to fit under `n` MB |
 | `--out <dir-or-file>` | Output directory or file path (e.g. `docs/assets/demo.gif`) |
+| `--serve "<cmd>"` | Start a dev server before recording and cleanly kill its process group after |
+| `--serve-timeout <ms>` | Dev server readiness timeout in ms (default `30000`) |
+| `--wait-for "<selector>"` | Wait for a CSS selector to be visible before frame 0 |
+| `--clean` / `--no-clean` | Wait for `document.fonts.ready`, dismiss cookie banners &amp; hide chat widgets |
+| `--hide "<sel1,sel2>"` | Hide matching selectors via injected CSS (e.g. dev toolbars, debug badges) |
+| `--inject <file>` | Idempotently replace content between `<!-- readme-film:start -->` / `<!-- readme-film:end -->` |
+| `--inject-id <name>` | Named markers (`<!-- readme-film:start:<name> -->`) for multiple demos in one README |
+| `init --from <url>` | Inspect a live page and generate a tailored, runnable `readme-film.yaml` |
+| `--fast` | Rapid draft mode (1x scale, half FPS, fast GIF pass — iterates in ~2s) |
+| `--dry-run` | Print resolved execution plan &amp; estimated frames without recording |
 | `readme-film doctor` | Check Node.js, Playwright Chromium, and `ffmpeg` |
 
 ---

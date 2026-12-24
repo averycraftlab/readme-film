@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>readme-film — Screen Studio-grade README demos from one command or GitHub Action</title>
   <meta name="description" content="Record Screen Studio-grade README demos with auto-zoom, focus spotlight, dual-theme light/dark <picture> embeds, and a drop-in GitHub Action." />
-  <meta property="og:title" content="readme-film v0.3.1 — Studio README Demo Recorder" />
+  <meta property="og:title" content="readme-film v0.4.0 — Studio README Demo Recorder" />
   <meta property="og:description" content="Screen Studio-grade README demos from one command or GitHub Action — never goes stale." />
   <meta property="og:image" content="https://averycraftlab.github.io/readme-film/assets/social-preview.png" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -325,7 +325,7 @@
       <div class="brand">
         <div class="brand-dot">R</div>
         <span>readme-film</span>
-        <span class="ver">v0.3.1</span>
+        <span class="ver">v0.4.0</span>
       </div>
       <div class="nav-links">
         <a href="#before-after">Before/After</a>
@@ -340,7 +340,7 @@
 
   <main class="wrap">
     <section class="hero">
-      <div class="eyebrow">v0.3.1 · Auto-Zoom · Focus Spotlight · Dual-Theme &lt;picture&gt; · GitHub Action</div>
+      <div class="eyebrow">v0.4.0 · Auto-Zoom · Focus Spotlight · Dual-Theme &lt;picture&gt; · GitHub Action</div>
       <h1>Screen Studio-grade README demos from one command or GitHub Action.</h1>
       <p>Record crisp macOS, mobile, and terminal demos with spring cursor physics, automatic camera zoom, feathered spotlight, and light/dark README embeds — so your demo never goes stale.</p>
       <div class="hero-actions">
@@ -354,7 +354,7 @@
         </button>
       </div>
       <div class="hero-media">
-        <img src="./assets/demo.gif" alt="readme-film v0.3.1 hero demo with auto-zoom, spotlight, and keystroke HUD" />
+        <img src="./assets/demo.gif" alt="readme-film v0.4.0 hero demo with auto-zoom, spotlight, and keystroke HUD" />
       </div>
     </section>
 
@@ -413,6 +413,11 @@
           </div>
 
           <div class="field">
+            <label class="label" for="cfg-serve">Dev Server (--serve, optional)</label>
+            <input class="input" id="cfg-serve" type="text" placeholder="e.g. npm run dev" value="" />
+          </div>
+
+          <div class="field">
             <div class="label">Frame Bezel</div>
             <div class="pill-row" id="frame-pills">
               <button class="chip active" data-frame="macos" type="button">macos</button>
@@ -442,6 +447,8 @@
               <label class="toggle"><span>Focus Spotlight vignette</span><input id="opt-spot" type="checkbox" checked /></label>
               <label class="toggle"><span>Dual-Theme (&lt;picture&gt; embed)</span><input id="opt-dual" type="checkbox" /></label>
               <label class="toggle"><span>Keystroke HUD (⌘ K)</span><input id="opt-hud" type="checkbox" checked /></label>
+              <label class="toggle"><span>Page Hygiene (--clean)</span><input id="opt-clean" type="checkbox" checked /></label>
+              <label class="toggle"><span>Auto-Inject README.md (--inject)</span><input id="opt-inject" type="checkbox" /></label>
             </div>
           </div>
 
@@ -482,7 +489,7 @@
                 <div class="stage-viewport">
                   <div class="stage-camera" id="stage-camera">
                     <div class="mock-head">
-                      <div class="mock-title">Release v0.3.1</div>
+                      <div class="mock-title">Release v0.4.0</div>
                       <button class="mock-btn" type="button">⌘ K</button>
                     </div>
                     <div class="mock-rows">
@@ -520,7 +527,7 @@
 
     <section id="showcase">
       <div class="sec-head">
-        <h2>Recorded with readme-film v0.3.1</h2>
+        <h2>Recorded with readme-film v0.4.0</h2>
         <p>Every asset below was rendered directly from a local HTML app or shell command with zero manual video editing.</p>
       </div>
       <div class="gallery">
@@ -559,6 +566,9 @@
   <script>
     const state = {
       url: "https://your-app.com",
+      serve: "",
+      clean: true,
+      injectReadme: false,
       frame: "macos",
       theme: "auto",
       autoZoom: true,
@@ -594,6 +604,9 @@
         `--theme ${state.theme}`,
         state.autoZoom ? "--auto-zoom" : "--no-auto-zoom",
         state.spotlight ? "--spotlight" : null,
+        state.serve ? `--serve "${state.serve}"` : null,
+        state.clean ? "--clean" : null,
+        state.injectReadme ? "--inject README.md" : null,
         state.dualTheme ? "--dual-theme" : null,
         !state.hud ? "--no-hud" : null,
         `--format ${fmts}`,
@@ -611,6 +624,9 @@
         `keystrokeHud: ${state.hud}`,
         `maxMb: ${state.maxMb}`,
         `formats: [${state.formats.join(", ") || "gif"}]`,
+        ...(state.serve ? ["serve:", `  command: "${state.serve}"`, `  url: "${state.url || "http://127.0.0.1:5173"}"`, "  timeoutMs: 30000"] : []),
+        "capture:",
+        `  clean: ${state.clean}`,
         "camera:",
         `  autoZoom: ${state.autoZoom}`,
         "  zoomScale: 1.36",
@@ -711,6 +727,9 @@
     }
 
     document.getElementById("cfg-url").addEventListener("input", (e) => { state.url = e.target.value; render(); });
+    document.getElementById("cfg-serve").addEventListener("input", (e) => { state.serve = e.target.value.trim(); render(); });
+    document.getElementById("opt-clean").addEventListener("change", (e) => { state.clean = e.target.checked; render(); });
+    document.getElementById("opt-inject").addEventListener("change", (e) => { state.injectReadme = e.target.checked; render(); });
     document.querySelectorAll("#frame-pills .chip").forEach((b) => b.addEventListener("click", () => {
       state.frame = b.dataset.frame;
       document.querySelectorAll("#frame-pills .chip").forEach((x) => x.classList.toggle("active", x === b));

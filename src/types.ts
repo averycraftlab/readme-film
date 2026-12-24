@@ -12,6 +12,46 @@ export interface Viewport {
   height: number;
 }
 
+export interface ServeConfig {
+  command: string;
+  url?: string;
+  readySelector?: string;
+  timeoutMs?: number;
+}
+
+export interface CaptureConfig {
+  clean?: boolean;
+  hide?: string[];
+  waitFor?: string;
+}
+
+export interface DryRunPlan {
+  kind: StoryboardKind;
+  target: string;
+  serveCommand?: string;
+  serveTimeoutMs?: number;
+  waitFor?: string;
+  clean: boolean;
+  hide: string[];
+  theme: ThemeName;
+  dualTheme: boolean;
+  frame: FrameKind;
+  viewport: Viewport;
+  canvas: Viewport;
+  fps: number;
+  fast: boolean;
+  autoZoom: boolean;
+  spotlight: boolean;
+  formats: SingleFormat[];
+  maxMb: number;
+  stepsCount: number;
+  estimatedDurationSec: number;
+  estimatedFrames: number;
+  outputs: string[];
+  injectFile?: string;
+  injectId?: string;
+}
+
 export interface CameraConfig {
   autoZoom?: boolean;
   zoomScale?: number;
@@ -97,6 +137,8 @@ export interface Storyboard {
   keystrokeHud?: boolean;
   maxMb?: number;
   camera?: CameraConfig;
+  serve?: ServeConfig;
+  capture?: CaptureConfig;
   dualTheme?: boolean;
   formats?: SingleFormat[];
   url?: string;
@@ -129,6 +171,16 @@ export interface RecordOptions {
   dualTheme?: boolean;
   embed?: boolean;
   githubOutput?: string;
+  serve?: string;
+  serveTimeout?: number;
+  waitFor?: string;
+  clean?: boolean;
+  hide?: string[];
+  fast?: boolean;
+  dryRun?: boolean;
+  inject?: string;
+  injectId?: string;
+  from?: string;
   colorScheme?: "light" | "dark";
   caption?: string;
   preset?: PresetName;

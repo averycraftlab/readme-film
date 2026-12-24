@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { formatDoctorReport, runDoctor } from "./doctor.js";
-import { initStoryboard } from "./init.js";
-import { record } from "./record.js";
+import { initFromUrl, initStoryboard } from "./init.js";
+import { buildDryRunPlan, formatDryRunPlan, record } from "./record.js";
 import { findStoryboardFile } from "./storyboard/parse.js";
 import { isPresetName } from "./storyboard/presets.js";
 import { isThemeName } from "./themes.js";
@@ -26,6 +26,7 @@ Usage
   readme-film terminal --cmd "<cmd>"  Capture a studio terminal session
   readme-film doctor                  Check Node.js, Playwright Chromium, and ffmpeg
   readme-film init                    Scaffold readme-film.yaml
+  readme-film init --from <url>       Inspect live page & generate tailored readme-film.yaml
 
 Flags
   --theme <auto|mineral|slate|obsidian|paper|midnight|aurora>
@@ -36,6 +37,15 @@ Flags
   --dual-theme                        Record light & dark passes + GitHub <picture> embed
   --format <gif,mp4,webm|both>        Comma-separated output formats (default gif,mp4)
   --embed                             Print ready-to-paste GitHub README Markdown snippet
+  --serve "<cmd>"                     Start dev server before recording & clean up after
+  --serve-timeout <ms>                Dev server readiness timeout (default 30000)
+  --wait-for "<selector>"             Wait for CSS selector to be visible before frame 0
+  --clean / --no-clean                Auto-dismiss cookie banners, hide chat widgets & wait fonts
+  --hide "<sel1,sel2>"                Hide matching elements via injected CSS
+  --inject <file>                     Idempotently update <!-- readme-film:start/end --> in README
+  --inject-id <name>                  Named marker id (<!-- readme-film:start:<name> -->)
+  --fast                              Rapid draft mode (1x scale, half FPS, fast GIF pass)
+  --dry-run                           Print resolved execution plan without recording
   --max-mb <n>                        Smart GitHub GIF size budget in MB (default 5)
   --fps <n>                           Capture frame rate (default 16)
   --width <px>                        Canvas width (default 1120)
@@ -123,6 +133,39 @@ export function parseArgv(argv: string[]): Parsed {
       options.dualTheme = true;
     } else if (arg === "--embed") {
       options.embed = true;
+    } else if (arg === "--serve") {
+      options.serve = takeValue(args, i, arg);
+      i += 1;
+    } else if (arg === "--serve-timeout") {
+      const value = Number(takeValue(args, i, arg));
+      if (!Number.isFinite(value) || value < 1000) throw new FilmError("--serve-timeout must be >= 1000 ms");
+      options.serveTimeout = value;
+      i += 1;
+    } else if (arg === "--wait-for") {
+      options.waitFor = takeValue(args, i, arg);
+      i += 1;
+    } else if (arg === "--clean") {
+      options.clean = true;
+    } else if (arg === "--no-clean") {
+      options.clean = false;
+    } else if (arg === "--hide") {
+      const value = takeValue(args, i, arg);
+      const list = value.split(",").map((s) => s.trim()).filter(Boolean);
+      options.hide = [...(options.hide ?? []), ...list];
+      i += 1;
+    } else if (arg === "--inject") {
+      options.inject = takeValue(args, i, arg);
+      i += 1;
+    } else if (arg === "--inject-id") {
+      options.injectId = takeValue(args, i, arg);
+      i += 1;
+    } else if (arg === "--from") {
+      options.from = takeValue(args, i, arg);
+      i += 1;
+    } else if (arg === "--fast") {
+      options.fast = true;
+    } else if (arg === "--dry-run") {
+      options.dryRun = true;
     } else if (arg === "--github-output") {
       options.githubOutput = takeValue(args, i, arg);
       i += 1;
@@ -212,6 +255,24 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
 
     const cwd = process.cwd();
     if (parsed.command === "init") {
+      const fromUrl = parsed.options.from ?? parsed.target;
+      if (fromUrl) {
+        const res = await initFromUrl({
+          url: fromUrl,
+          cwd,
+          force: Boolean(parsed.options.force),
+          serve: parsed.options.serve,
+          serveTimeout: parsed.options.serveTimeout,
+          waitFor: parsed.options.waitFor,
+          clean: parsed.options.clean,
+          hide: parsed.options.hide,
+          quiet: parsed.options.quiet,
+        });
+        process.stdout.write(
+          `Created ${path.relative(cwd, res.filePath) || "readme-film.yaml"} (${res.stepsCount} steps discovered from ${fromUrl})\n`,
+        );
+        return 0;
+      }
       const file = await initStoryboard(cwd, Boolean(parsed.options.force));
       process.stdout.write(`Created ${path.relative(cwd, file) || "readme-film.yaml"}\n`);
       return 0;
@@ -235,6 +296,12 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
           );
         }
       }
+    }
+
+    if (options.dryRun) {
+      const plan = await buildDryRunPlan(options);
+      process.stdout.write(`${formatDryRunPlan(plan)}\n`);
+      return 0;
     }
 
     const result = await record(options);

@@ -5,12 +5,16 @@ import path from "node:path";
 import type { Page } from "playwright";
 import { autoStoryboard, discoverPage, serializeStoryboardYaml } from "./auto.js";
 import { openPage, screenshotPage, selectorBox, selectorCenter } from "./capture/browser.js";
+import { startDevServer } from "./capture/devserver.js";
+import { applyPageHygiene } from "./capture/hygiene.js";
 import { serveTarget } from "./capture/server.js";
+import { injectReadmeEmbed } from "./inject.js";
 import { outputLines, runCommand, terminalDocument, terminalInnerHtml, type TerminalLine } from "./capture/terminal.js";
 import { composeFrame, downscaleFrame } from "./render/compositor.js";
 import { computeLayout } from "./render/layout.js";
 import {
   encodeGifFallback,
+  encodeGifFfmpeg,
   encodeGifWithinBudget,
   encodeMp4,
   encodeWebm,
@@ -25,6 +29,7 @@ import type {
   CameraState,
   CaptionState,
   CursorState,
+  DryRunPlan,
   KeystrokeState,
   Layout,
   RecordOptions,
@@ -695,10 +700,15 @@ async function recordSinglePass(params: {
   themeName: ThemeName;
   quiet: boolean;
   cameraConfig: Required<CameraConfig>;
+  fast: boolean;
+  clean: boolean;
+  hide: string[];
+  waitFor?: string;
 }): Promise<{ artifacts: SingleRecordArtifacts; storyboardPath?: string; title: string }> {
-  const { board, options, cwd, outDir, basename, formats, colorScheme, themeName, quiet, cameraConfig } = params;
+  const { board, options, cwd, outDir, basename, formats, colorScheme, themeName, quiet, cameraConfig, fast, clean, hide, waitFor } = params;
   const theme = getTheme(themeName);
   const mobile = board.frame === "mobile" || board.preset === "mobile-showcase";
+  const effectiveFps = fast ? Math.max(8, Math.round(board.fps / 2)) : board.fps;
   const layout = computeLayout({
     width: board.width,
     chrome: board.chrome,
@@ -706,7 +716,7 @@ async function recordSinglePass(params: {
     kind: board.type,
     mobile,
     viewport: board.viewport,
-    scale: 2,
+    scale: fast ? 1 : 2,
   });
 
   const tmpDir = path.join(os.tmpdir(), `readme-film-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
@@ -765,7 +775,7 @@ async function recordSinglePass(params: {
                 { kind: "pause", seconds: 1.2 },
               ];
         log(`Recording terminal demo (${themeName}, ${layout.canvasWidth}x${layout.canvasHeight} @ ${board.fps}fps)...`, quiet);
-        await runTerminalSteps(session.page, writer, visual, steps, board.fps, cwd, theme, quiet);
+        await runTerminalSteps(session.page, writer, visual, steps, effectiveFps, cwd, theme, quiet);
       } else {
         const rawTarget = board.url ?? options.target;
         if (!rawTarget) {
@@ -786,14 +796,19 @@ async function recordSinglePass(params: {
         await session.page.goto(url, { waitUntil: "networkidle" }).catch(async () => {
           await session.page.goto(url, { waitUntil: "domcontentloaded" });
         });
-        await session.page.waitForTimeout(260);
+        await applyPageHygiene(session.page, {
+          clean,
+          hide,
+          waitFor,
+        });
+        await session.page.waitForTimeout(fast ? 80 : 220);
         const pageTitle = await session.page.title();
         if (!board.title && pageTitle) {
           writer.setTitle(pageTitle);
           finalTitle = pageTitle;
         }
         await refresh(session.page, visual);
-        await writer.hold(visual, framesFor(0.45, board.fps));
+        await writer.hold(visual, framesFor(fast ? 0.25 : 0.45, effectiveFps));
 
         const isAutoMode = Boolean(options.auto) || board.steps.length === 0;
         let steps = board.steps;
@@ -839,7 +854,7 @@ async function recordSinglePass(params: {
           writer,
           visual,
           steps,
-          board.fps,
+          effectiveFps,
           layout,
           board.keystrokeHud !== false,
           cameraConfig,
@@ -863,13 +878,18 @@ async function recordSinglePass(params: {
       if (formats.includes("gif")) {
         gifPath = path.join(outDir, `${basename}.gif`);
         if (ffmpegOk) {
-          const budget = await encodeGifWithinBudget(tmpDir, board.fps, layout.canvasWidth, gifPath, maxMb);
+          if (fast) {
+            await encodeGifFfmpeg(tmpDir, effectiveFps, layout.canvasWidth, gifPath, 128, effectiveFps, 4);
+            gifBytes = (await stat(gifPath)).size;
+          } else {
+            const budget = await encodeGifWithinBudget(tmpDir, effectiveFps, layout.canvasWidth, gifPath, maxMb);
           gifBytes = budget.bytes;
           if (budget.attempts > 1) {
             log(
               `  Auto-tuned GIF to fit ${maxMb} MB budget (${(budget.bytes / (1024 * 1024)).toFixed(2)} MB @ ${budget.width}px, ${budget.fps}fps, ${budget.colors} colors)`,
               quiet,
             );
+          }
           }
         } else {
           await encodeGifFallback(writer.frames, board.fps, gifPath);
@@ -880,7 +900,7 @@ async function recordSinglePass(params: {
       if (formats.includes("mp4")) {
         if (ffmpegOk) {
           mp4Path = path.join(outDir, `${basename}.mp4`);
-          await encodeMp4(tmpDir, board.fps, mp4Path);
+          await encodeMp4(tmpDir, effectiveFps, mp4Path);
         } else if (formats.length === 1) {
           throw new FilmError("ffmpeg is required for --format mp4. Install ffmpeg or use --format gif.");
         } else {
@@ -891,7 +911,7 @@ async function recordSinglePass(params: {
       if (formats.includes("webm")) {
         if (ffmpegOk) {
           webmPath = path.join(outDir, `${basename}.webm`);
-          await encodeWebm(tmpDir, board.fps, webmPath);
+          await encodeWebm(tmpDir, effectiveFps, webmPath);
         } else if (formats.length === 1) {
           throw new FilmError("ffmpeg is required for --format webm. Install ffmpeg or use --format gif.");
         } else {
@@ -907,7 +927,7 @@ async function recordSinglePass(params: {
           poster: posterPath,
           gifBytes,
           frames: writer.frames.length,
-          durationMs: Math.round((writer.frames.length / board.fps) * 1000),
+          durationMs: Math.round((writer.frames.length / effectiveFps) * 1000),
         },
         storyboardPath,
         title: finalTitle,
@@ -938,6 +958,121 @@ async function writeGithubOutput(filePath: string, result: RecordResult, cwd: st
   await appendFile(filePath, lines, "utf8");
 }
 
+
+function estimateDurationSeconds(steps: Step[], kind: Storyboard["type"]): number {
+  if (steps.length === 0) return kind === "terminal" ? 4.5 : 8.5;
+  let total = 0.6;
+  for (const s of steps) {
+    if (s.kind === "pause") total += s.seconds;
+    else if (s.kind === "wait") total += Math.max(0.15, s.ms / 1000);
+    else if (s.kind === "caption") total += 0.25 + (s.duration ?? 0);
+    else if (s.kind === "click") total += 0.9;
+    else if (s.kind === "type") total += 0.5 + s.text.length * (s.delay / 1000);
+    else if (s.kind === "hover") total += 0.55;
+    else if (s.kind === "hotkey") total += 0.35 + (s.hold ?? 0.75);
+    else if (s.kind === "press") total += 0.3 + (s.hold ?? 0.55);
+    else if (s.kind === "zoom") total += s.duration + (s.hold ?? 0) + (s.return ? 0.5 : 0);
+    else if (s.kind === "scroll") total += 0.7;
+    else if (s.kind === "run") total += 2.2;
+    else total += 0.4;
+  }
+  return Math.round(total * 10) / 10;
+}
+
+export async function buildDryRunPlan(options: RecordOptions = {}): Promise<DryRunPlan> {
+  const cwd = options.cwd ?? process.cwd();
+  const board = await resolveBoard(options, cwd);
+  const outDir = resolveFrom(cwd, options.outDir ?? ".");
+  const basename = options.basename ?? "demo";
+  const formats: SingleFormat[] =
+    options.formats ?? (options.format ? parseFormats(options.format) : board.formats ?? ["gif", "mp4"]);
+  const cameraConfig = resolveCameraConfig(board, options);
+  const dualTheme = Boolean(options.dualTheme ?? board.dualTheme);
+  const fast = Boolean(options.fast);
+  const fps = fast ? Math.max(8, Math.round(board.fps / 2)) : board.fps;
+  const mobile = board.frame === "mobile" || board.preset === "mobile-showcase";
+  const layout = computeLayout({
+    width: board.width,
+    chrome: board.chrome,
+    frame: board.frame,
+    kind: board.type,
+    mobile,
+    viewport: board.viewport,
+    scale: fast ? 1 : 2,
+  });
+
+  const serveCommand = options.serve ?? board.serve?.command;
+  const serveTimeoutMs = options.serveTimeout ?? board.serve?.timeoutMs ?? (serveCommand ? 30_000 : undefined);
+  const waitFor = options.waitFor ?? board.capture?.waitFor ?? board.serve?.readySelector;
+  const clean = options.clean ?? board.capture?.clean ?? false;
+  const hide = [...(board.capture?.hide ?? []), ...(options.hide ?? [])];
+  const target = board.type === "terminal"
+    ? (options.command ?? "storyboard terminal steps")
+    : (board.url ?? board.serve?.url ?? options.target ?? "(auto-detect)");
+
+  const stems = dualTheme ? [`${basename}-light`, `${basename}-dark`] : [basename];
+  const outputs: string[] = [];
+  for (const stem of stems) {
+    for (const fmt of formats) {
+      outputs.push(path.relative(cwd, path.join(outDir, `${stem}.${fmt}`)).replaceAll("\\", "/"));
+    }
+    const posterName = stem === "demo" ? "poster.png" : `${stem}-poster.png`;
+    outputs.push(path.relative(cwd, path.join(outDir, posterName)).replaceAll("\\", "/"));
+  }
+
+  const estSec = estimateDurationSeconds(board.steps, board.type);
+  const estFrames = Math.round(estSec * fps) * (dualTheme ? 2 : 1);
+
+  return {
+    kind: board.type,
+    target,
+    serveCommand,
+    serveTimeoutMs,
+    waitFor,
+    clean,
+    hide,
+    theme: board.theme,
+    dualTheme,
+    frame: board.frame ?? (mobile ? "mobile" : board.chrome ? "window" : "none"),
+    viewport: { width: layout.contentWidth, height: layout.contentHeight },
+    canvas: { width: layout.canvasWidth, height: layout.canvasHeight },
+    fps,
+    fast,
+    autoZoom: cameraConfig.autoZoom,
+    spotlight: cameraConfig.spotlight,
+    formats,
+    maxMb: board.maxMb ?? 5,
+    stepsCount: board.steps.length,
+    estimatedDurationSec: estSec,
+    estimatedFrames: estFrames,
+    outputs,
+    injectFile: options.inject,
+    injectId: options.injectId,
+  };
+}
+
+export function formatDryRunPlan(plan: DryRunPlan): string {
+  const lines = [
+    "readme-film dry-run plan (no browser or ffmpeg launched):",
+    `  Kind:        ${plan.kind}`,
+    `  Target:      ${plan.target}`,
+    ...(plan.serveCommand ? [`  Dev server:  ${plan.serveCommand} (timeout ${plan.serveTimeoutMs}ms)`] : []),
+    ...(plan.waitFor ? [`  Wait for:    ${plan.waitFor}`] : []),
+    `  Hygiene:     clean=${plan.clean}${plan.hide.length ? `, hide=[${plan.hide.join(", ")}]` : ""}`,
+    `  Style:       theme=${plan.theme}${plan.dualTheme ? " (dual-theme light+dark)" : ""}, frame=${plan.frame}`,
+    `  Camera:      autoZoom=${plan.autoZoom}, spotlight=${plan.spotlight}`,
+    `  Canvas:      ${plan.canvas.width}x${plan.canvas.height} (viewport ${plan.viewport.width}x${plan.viewport.height}) @ ${plan.fps}fps${plan.fast ? " [FAST DRAFT]" : ""}`,
+    `  Formats:     ${plan.formats.join(", ")} (GIF budget <= ${plan.maxMb} MB)`,
+    `  Estimate:    ~${plan.estimatedDurationSec}s (~${plan.estimatedFrames} frames, ${plan.stepsCount} explicit steps)`,
+    `  Outputs:`,
+    ...plan.outputs.map((o) => `    - ${o}`),
+    ...(plan.injectFile
+      ? [`  README sync: ${plan.injectFile}${plan.injectId ? ` (id: ${plan.injectId})` : ""}`]
+      : []),
+  ];
+  return lines.join("\n");
+}
+
 export async function record(options: RecordOptions = {}): Promise<RecordResult> {
   const cwd = options.cwd ?? process.cwd();
   const quiet = Boolean(options.quiet);
@@ -948,99 +1083,159 @@ export async function record(options: RecordOptions = {}): Promise<RecordResult>
     options.formats ?? (options.format ? parseFormats(options.format) : board.formats ?? ["gif", "mp4"]);
   const cameraConfig = resolveCameraConfig(board, options);
   const dualTheme = Boolean(options.dualTheme ?? board.dualTheme);
+  const fast = Boolean(options.fast);
+  const clean = options.clean ?? board.capture?.clean ?? false;
+  const hide = [...(board.capture?.hide ?? []), ...(options.hide ?? [])];
+  const waitFor = options.waitFor ?? board.capture?.waitFor ?? board.serve?.readySelector;
+  const serveCommand = options.serve ?? board.serve?.command;
+  const serveTimeoutMs = options.serveTimeout ?? board.serve?.timeoutMs ?? 30_000;
+
+  if (!board.url && board.serve?.url) {
+    board.url = board.serve.url;
+  }
+
   await ensureDir(outDir);
+
+  let stopDevServer: (() => Promise<void>) | undefined;
+  if (serveCommand && board.type === "browser") {
+    const targetUrl = board.url ?? options.target;
+    if (!targetUrl || !isHttpUrl(targetUrl)) {
+      throw new FilmError("--serve requires an http(s) URL (e.g. http://127.0.0.1:3000)");
+    }
+    const handle = await startDevServer({
+      command: serveCommand,
+      url: targetUrl,
+      cwd,
+      timeoutMs: serveTimeoutMs,
+      quiet,
+    });
+    stopDevServer = handle.stop;
+  }
 
   let result: RecordResult;
 
-  if (dualTheme) {
-    const pair = resolveDualThemePair(board.theme);
-    const lightPass = await recordSinglePass({
-      board,
-      options,
-      cwd,
-      outDir,
-      basename: `${basename}-light`,
-      formats,
-      colorScheme: "light",
-      themeName: pair.light,
+  try {
+    if (dualTheme) {
+      const pair = resolveDualThemePair(board.theme);
+      const lightPass = await recordSinglePass({
+        board,
+        options,
+        cwd,
+        outDir,
+        basename: `${basename}-light`,
+        formats,
+        colorScheme: "light",
+        themeName: pair.light,
+        quiet,
+        cameraConfig,
+        fast,
+        clean,
+        hide,
+        waitFor,
+      });
+      const darkPass = await recordSinglePass({
+        board,
+        options: { ...options, saveStoryboard: false },
+        cwd,
+        outDir,
+        basename: `${basename}-dark`,
+        formats,
+        colorScheme: "dark",
+        themeName: pair.dark,
+        quiet,
+        cameraConfig,
+        fast,
+        clean,
+        hide,
+        waitFor,
+      });
+
+      const embedMarkdown = buildEmbedMarkdown({
+        alt: lightPass.title,
+        lightGif: lightPass.artifacts.gif,
+        darkGif: darkPass.artifacts.gif,
+        lightPoster: lightPass.artifacts.poster,
+        darkPoster: darkPass.artifacts.poster,
+        cwd,
+      });
+
+      result = {
+        gif: lightPass.artifacts.gif,
+        mp4: lightPass.artifacts.mp4,
+        webm: lightPass.artifacts.webm,
+        poster: lightPass.artifacts.poster,
+        storyboardPath: lightPass.storyboardPath,
+        gifBytes: lightPass.artifacts.gifBytes,
+        markdown: embedMarkdown,
+        embedMarkdown,
+        dualTheme: true,
+        light: lightPass.artifacts,
+        dark: darkPass.artifacts,
+        frames: lightPass.artifacts.frames + darkPass.artifacts.frames,
+        durationMs: lightPass.artifacts.durationMs,
+        outDir,
+      };
+    } else {
+      const pass = await recordSinglePass({
+        board,
+        options,
+        cwd,
+        outDir,
+        basename,
+        formats,
+        colorScheme: options.colorScheme ?? (getTheme(board.theme).chromeStyle === "dark" ? "dark" : "light"),
+        themeName: board.theme,
+        quiet,
+        cameraConfig,
+        fast,
+        clean,
+        hide,
+        waitFor,
+      });
+
+      const embedMarkdown = buildEmbedMarkdown({
+        alt: pass.title,
+        gif: pass.artifacts.gif,
+        mp4: pass.artifacts.mp4,
+        webm: pass.artifacts.webm,
+        poster: pass.artifacts.poster,
+        cwd,
+      });
+
+      result = {
+        gif: pass.artifacts.gif,
+        mp4: pass.artifacts.mp4,
+        webm: pass.artifacts.webm,
+        poster: pass.artifacts.poster,
+        storyboardPath: pass.storyboardPath,
+        gifBytes: pass.artifacts.gifBytes,
+        markdown: embedMarkdown,
+        embedMarkdown,
+        dualTheme: false,
+        frames: pass.artifacts.frames,
+        durationMs: pass.artifacts.durationMs,
+        outDir,
+      };
+    }
+  } finally {
+    if (stopDevServer) {
+      await stopDevServer();
+    }
+  }
+
+  if (options.inject) {
+    const injectTarget = resolveFrom(cwd, options.inject);
+    const inj = await injectReadmeEmbed({
+      filePath: injectTarget,
+      embed: result.embedMarkdown,
+      id: options.injectId,
+    });
+    log(
+      inj.updated
+        ? `Injected demo embed into ${path.relative(cwd, inj.filePath) || inj.filePath}`
+        : `README embed already up to date in ${path.relative(cwd, inj.filePath) || inj.filePath}`,
       quiet,
-      cameraConfig,
-    });
-    const darkPass = await recordSinglePass({
-      board,
-      options: { ...options, saveStoryboard: false },
-      cwd,
-      outDir,
-      basename: `${basename}-dark`,
-      formats,
-      colorScheme: "dark",
-      themeName: pair.dark,
-      quiet,
-      cameraConfig,
-    });
-
-    const embedMarkdown = buildEmbedMarkdown({
-      alt: lightPass.title,
-      lightGif: lightPass.artifacts.gif,
-      darkGif: darkPass.artifacts.gif,
-      lightPoster: lightPass.artifacts.poster,
-      darkPoster: darkPass.artifacts.poster,
-      cwd,
-    });
-
-    result = {
-      gif: lightPass.artifacts.gif,
-      mp4: lightPass.artifacts.mp4,
-      webm: lightPass.artifacts.webm,
-      poster: lightPass.artifacts.poster,
-      storyboardPath: lightPass.storyboardPath,
-      gifBytes: lightPass.artifacts.gifBytes,
-      markdown: embedMarkdown,
-      embedMarkdown,
-      dualTheme: true,
-      light: lightPass.artifacts,
-      dark: darkPass.artifacts,
-      frames: lightPass.artifacts.frames + darkPass.artifacts.frames,
-      durationMs: lightPass.artifacts.durationMs,
-      outDir,
-    };
-  } else {
-    const pass = await recordSinglePass({
-      board,
-      options,
-      cwd,
-      outDir,
-      basename,
-      formats,
-      colorScheme: options.colorScheme ?? (getTheme(board.theme).chromeStyle === "dark" ? "dark" : "light"),
-      themeName: board.theme,
-      quiet,
-      cameraConfig,
-    });
-
-    const embedMarkdown = buildEmbedMarkdown({
-      alt: pass.title,
-      gif: pass.artifacts.gif,
-      mp4: pass.artifacts.mp4,
-      webm: pass.artifacts.webm,
-      poster: pass.artifacts.poster,
-      cwd,
-    });
-
-    result = {
-      gif: pass.artifacts.gif,
-      mp4: pass.artifacts.mp4,
-      webm: pass.artifacts.webm,
-      poster: pass.artifacts.poster,
-      storyboardPath: pass.storyboardPath,
-      gifBytes: pass.artifacts.gifBytes,
-      markdown: embedMarkdown,
-      embedMarkdown,
-      dualTheme: false,
-      frames: pass.artifacts.frames,
-      durationMs: pass.artifacts.durationMs,
-      outDir,
-    };
+    );
   }
 
   if (options.githubOutput) {

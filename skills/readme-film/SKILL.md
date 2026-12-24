@@ -3,7 +3,7 @@ name: readme-film
 description: Record Screen Studio-grade README demos (web apps, mobile web, terminal CLIs) with auto-zoom, focus spotlight, dual-theme light/dark <picture> embeds, multi-format GIF/MP4/WebM output, and a drop-in GitHub Action.
 ---
 
-# readme-film (v0.3.0)
+# readme-film (v0.4.0)
 
 Use `readme-film` whenever a repository needs a polished, deterministic README demo without manual screen recording.
 
@@ -52,6 +52,20 @@ Add `.github/workflows/readme-film.yml` to keep README demos fresh automatically
     commit: "true"
 ```
 
+### Local dev server orchestration + page hygiene + README auto-inject
+```bash
+npx -y github:averycraftlab/readme-film http://127.0.0.1:5173 \
+  --serve "npm run dev" --wait-for "#app" --clean --hide ".dev-toolbar" \
+  --auto-zoom --spotlight --inject README.md
+```
+
+### Smart storyboard discovery + rapid iteration
+```bash
+npx -y github:averycraftlab/readme-film init --from http://127.0.0.1:5173 --serve "npm run dev"
+npx -y github:averycraftlab/readme-film --dry-run
+npx -y github:averycraftlab/readme-film --fast
+```
+
 ## Storyboard YAML Highlights
 
 - `camera.autoZoom`: `true` to smoothly spring-zoom into clicked/typed elements.
@@ -59,3 +73,5 @@ Add `.github/workflows/readme-film.yml` to keep README demos fresh automatically
 - `camera.spotlight`: `true` for a subtle feathered vignette outside the focused target.
 - Per-step `zoom`: override on any `click`, `type`, or explicit `zoom` step (`zoom: false`, `zoom: 1.45`, or `{ scale, spotlight, hold, return }`).
 - `dualTheme: true` and `formats: [gif, mp4, webm]`.
+- `serve: { command, url, readySelector, timeoutMs }`: built-in dev server lifecycle with clean process-group teardown.
+- `capture: { clean: true, hide: [".dev-toolbar"], waitFor: "#app" }`: real-world page hygiene before frame 0.
