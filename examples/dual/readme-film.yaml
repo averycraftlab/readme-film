@@ -1,0 +1,21 @@
+name: pulse-dual-theme
+type: browser
+url: ./index.html
+title: Pulse API — Dual-Theme Demo
+width: 960
+fps: 14
+maxMb: 1.1
+dualTheme: true
+camera:
+  autoZoom: true
+  zoomScale: 1.28
+  spotlight: true
+  holdSeconds: 0.35
+steps:
+  - caption: "One command → Light & Dark GitHub <picture> demos"
+  - pause: 0.7
+  - click: "#ev-2"
+  - pause: 0.3
+  - click: "#replay-btn"
+  - caption: "Switch your GitHub theme to see this demo adapt"
+  - pause: 1.0

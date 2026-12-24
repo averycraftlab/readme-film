@@ -5,7 +5,7 @@
 **Screen Studio-grade README demos from one command or GitHub Action — never goes stale.**
 
 [![CI](https://github.com/averycraftlab/readme-film/actions/workflows/ci.yml/badge.svg)](https://github.com/averycraftlab/readme-film/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/averycraftlab/readme-film?color=0ea5e9)](https://github.com/averycraftlab/readme-film/releases/tag/v0.3.0)
+[![Release](https://img.shields.io/github/v/release/averycraftlab/readme-film?color=0ea5e9)](https://github.com/averycraftlab/readme-film/releases/tag/v0.3.1)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Studio Playground](https://img.shields.io/badge/playground-live-10b981)](https://averycraftlab.github.io/readme-film/)
 
@@ -22,6 +22,12 @@
 Every open-source README needs a crisp 15-second demo — and every manual screen recording goes stale two weeks later.
 
 **`readme-film`** turns any web app, local HTML page, or CLI command into a polished studio demo with **Screen Studio-style auto-zoom**, **feathered focus spotlight**, **curved spring cursor + click ripples**, **frosted-glass keystroke HUD**, **light + dark `<picture>` recording**, and a **drop-in GitHub Action** that re-records on every push or release.
+
+---
+
+## Before vs. After
+
+![Before vs. After — Raw screen capture vs. 1 command with readme-film](./docs/assets/before-after.png)
 
 ---
 
@@ -86,6 +92,14 @@ jobs:
 </details>
 
 ### 3. Dual-Theme `<picture>` Auto-Embed
+
+> **Live example below** — recorded with `--dual-theme`. Switch your GitHub appearance between Light and Dark mode to see it adapt automatically:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/dual-dark.gif" />
+  <source media="(prefers-color-scheme: light)" srcset="./docs/assets/dual-light.gif" />
+  <img alt="Pulse API — Live Dual-Theme Demo" src="./docs/assets/dual-light.gif" />
+</picture>
 
 Record both light (`prefers-color-scheme: light`) and dark (`prefers-color-scheme: dark`) passes in a single run and emit GitHub's native theme-aware `<picture>` tag:
 

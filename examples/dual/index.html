@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pulse API — Webhook Inspector</title>
+  <style>
+    :root {
+      --bg: #f6f8fc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.09);
+      --border-strong: rgba(15, 23, 42, 0.16);
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.1);
+      --ok: #059669;
+      --ok-soft: rgba(16, 185, 129, 0.13);
+      --code-bg: #f8fafc;
+      --mode-label: "Light";
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #080c14;
+        --surface: #101624;
+        --surface-2: #161f33;
+        --border: rgba(148, 163, 184, 0.13);
+        --border-strong: rgba(148, 163, 184, 0.24);
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+        --accent-soft: rgba(56, 189, 248, 0.15);
+        --ok: #34d399;
+        --ok-soft: rgba(52, 211, 153, 0.14);
+        --code-bg: #0b101b;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg); color: var(--text);
+      -webkit-font-smoothing: antialiased; overflow: hidden;
+    }
+    .shell {
+      height: 100%; padding: 24px 28px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .top {
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, #2563eb, #38bdf8);
+      display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 14px;
+    }
+    .brand h1 { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand span { font-size: 12px; color: var(--muted); display: block; }
+    .actions { display: flex; align-items: center; gap: 10px; }
+    .status {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 11px; border-radius: 999px;
+      background: var(--ok-soft); color: var(--ok);
+      font-size: 12px; font-weight: 600;
+    }
+    .status i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: block; }
+    .btn {
+      padding: 7px 14px; border-radius: 9px; border: 1px solid transparent;
+      background: var(--accent); color: #fff; font-size: 12.5px; font-weight: 600;
+      cursor: pointer;
+    }
+    .grid {
+      flex: 1; display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; min-height: 0;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card-title {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);
+    }
+    .rows { display: flex; flex-direction: column; gap: 8px; }
+    .row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 12px; border-radius: 10px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      cursor: pointer; transition: 120ms ease;
+    }
+    .row.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .row-left { display: flex; align-items: center; gap: 9px; }
+    .method {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 6px;
+      background: var(--accent-soft); color: var(--accent);
+    }
+    .path { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12.5px; font-weight: 600; }
+    .meta { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+    .code { padding: 2px 7px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-weight: 700; font-size: 11px; }
+    .lat { color: var(--muted); font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11.5px; }
+    .payload {
+      flex: 1; background: var(--code-bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 13px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px; line-height: 1.6; color: var(--text); white-space: pre; overflow: hidden;
+    }
+    .metrics {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: auto;
+    }
+    .m-box {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px;
+    }
+    .m-box small { font-size: 11px; color: var(--muted); display: block; margin-bottom: 3px; }
+    .m-box strong { font-size: 17px; font-weight: 750; letter-spacing: -0.02em; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="top">
+      <div class="brand">
+        <div class="logo">P</div>
+        <div>
+          <h1>Pulse API Inspector</h1>
+          <span id="mode-sub">Auto-adapts to GitHub light &amp; dark mode</span>
+        </div>
+      </div>
+      <div class="actions">
+        <div class="status"><i></i><span id="status-txt">99.98% uptime</span></div>
+        <button class="btn" id="replay-btn" type="button">Replay Webhook</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-title"><span>Live Deliveries</span><span id="count-lbl">3 events</span></div>
+        <div class="rows" id="rows">
+          <div class="row active" id="ev-1" data-idx="0">
+            <div class="row-left"><span class="method">POST</span><span class="path">/v1/releases/publish</span></div>
+            <div class="meta"><span class="code">201</span><span class="lat">18ms</span></div>
+          </div>
+          <div class="row" id="ev-2" data-idx="1">
+            <div class="row-left"><span class="method">POST</span><span class="path">/v1/webhooks/readme-film</span></div>
+            <div class="meta"><span class="code">200</span><span class="lat">14ms</span></div>
+          </div>
+          <div class="row" id="ev-3" data-idx="2">
+            <div class="row-left"><span class="method">GET</span><span class="path">/v1/edge/health</span></div>
+            <div class="meta"><span class="code">200</span><span class="lat">9ms</span></div>
+          </div>
+        </div>
+        <div class="metrics">
+          <div class="m-box"><small>p95 Latency</small><strong id="m-lat">18 ms</strong></div>
+          <div class="m-box"><small>Success Rate</small><strong>100%</strong></div>
+          <div class="m-box"><small>Replays</small><strong id="m-rep">12</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>JSON Payload</span><span id="pay-status">201 Created</span></div>
+        <pre class="payload" id="payload">{
+  "event": "release.published",
+  "tag": "v0.3.1",
+  "dualTheme": true,
+  "assets": [
+    "dual-light.gif",
+    "dual-dark.gif"
+  ],
+  "verified": true
+}</pre>
+      </div>
+    </div>
+  </div>
+  <script>
+    const payloads = [
+      {
+        status: "201 Created",
+        json: JSON.stringify({ event: "release.published", tag: "v0.3.1", dualTheme: true, assets: ["dual-light.gif", "dual-dark.gif"], verified: true }, null, 2),
+      },
+      {
+        status: "200 OK · 14ms",
+        json: JSON.stringify({ event: "demo.recorded", action: "averycraftlab/readme-film@v1", autoZoom: true, spotlight: true, sizeKb: 980 }, null, 2),
+      },
+      {
+        status: "200 OK · 9ms",
+        json: JSON.stringify({ region: "global-edge", status: "healthy", uptime: "99.98%", scheme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" }, null, 2),
+      },
+    ];
+    let replays = 12;
+    document.querySelectorAll(".row").forEach((el) => {
+      el.addEventListener("click", () => {
+        document.querySelectorAll(".row").forEach((r) => r.classList.remove("active"));
+        el.classList.add("active");
+        const p = payloads[Number(el.dataset.idx)];
+        document.getElementById("pay-status").textContent = p.status;
+        document.getElementById("payload").textContent = p.json;
+      });
+    });
+    document.getElementById("replay-btn").addEventListener("click", () => {
+      replays += 1;
+      document.getElementById("m-rep").textContent = String(replays);
+      document.getElementById("m-lat").textContent = "12 ms";
+      document.getElementById("status-txt").textContent = "Replayed · 200 OK";
+      document.getElementById("ev-2").click();
+    });
+  </script>
+</body>
+</html>

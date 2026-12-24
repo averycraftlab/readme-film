@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>readme-film — Screen Studio-grade README demos from one command or GitHub Action</title>
   <meta name="description" content="Record Screen Studio-grade README demos with auto-zoom, focus spotlight, dual-theme light/dark <picture> embeds, and a drop-in GitHub Action." />
-  <meta property="og:title" content="readme-film v0.3.0 — Studio README Demo Recorder" />
+  <meta property="og:title" content="readme-film v0.3.1 — Studio README Demo Recorder" />
   <meta property="og:description" content="Screen Studio-grade README demos from one command or GitHub Action — never goes stale." />
   <meta property="og:image" content="https://averycraftlab.github.io/readme-film/assets/social-preview.png" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -325,9 +325,11 @@
       <div class="brand">
         <div class="brand-dot">R</div>
         <span>readme-film</span>
-        <span class="ver">v0.3.0</span>
+        <span class="ver">v0.3.1</span>
       </div>
       <div class="nav-links">
+        <a href="#before-after">Before/After</a>
+        <a href="#dual-theme">Dual-Theme</a>
         <a href="#playground">Studio Playground</a>
         <a href="#showcase">Showcase</a>
         <a href="https://github.com/averycraftlab/readme-film#github-action">GitHub Action</a>
@@ -338,7 +340,7 @@
 
   <main class="wrap">
     <section class="hero">
-      <div class="eyebrow">v0.3.0 · Auto-Zoom · Focus Spotlight · Dual-Theme &lt;picture&gt; · GitHub Action</div>
+      <div class="eyebrow">v0.3.1 · Auto-Zoom · Focus Spotlight · Dual-Theme &lt;picture&gt; · GitHub Action</div>
       <h1>Screen Studio-grade README demos from one command or GitHub Action.</h1>
       <p>Record crisp macOS, mobile, and terminal demos with spring cursor physics, automatic camera zoom, feathered spotlight, and light/dark README embeds — so your demo never goes stale.</p>
       <div class="hero-actions">
@@ -352,7 +354,48 @@
         </button>
       </div>
       <div class="hero-media">
-        <img src="./assets/demo.gif" alt="readme-film v0.3.0 hero demo with auto-zoom, spotlight, and keystroke HUD" />
+        <img src="./assets/demo.gif" alt="readme-film v0.3.1 hero demo with auto-zoom, spotlight, and keystroke HUD" />
+      </div>
+    </section>
+
+
+    <section id="before-after">
+      <div class="sec-head">
+        <h2>Before vs. After — One Command Difference</h2>
+        <p>Turn a flat raw browser screenshot into a studio-framed README demo that stays fresh automatically in CI.</p>
+      </div>
+      <div class="hero-media" style="max-width: 1120px;">
+        <img src="./assets/before-after.png" alt="Before vs After comparison: raw screen capture vs readme-film studio output" />
+      </div>
+    </section>
+
+    <section id="dual-theme">
+      <div class="sec-head" style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:14px;">
+        <div>
+          <h2>Live Dual-Theme (<code>--dual-theme</code>) Showcase</h2>
+          <p>Recorded in a single command — GitHub automatically serves the light or dark GIF via <code>&lt;picture&gt;</code>.</p>
+        </div>
+        <div class="pill-row" id="dual-view-pills">
+          <button class="chip active" data-dview="split" type="button">Side-by-Side</button>
+          <button class="chip" data-dview="light" type="button">Light Only</button>
+          <button class="chip" data-dview="dark" type="button">Dark Only</button>
+        </div>
+      </div>
+      <div id="dual-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:18px;">
+        <article class="g-card" id="dual-card-light">
+          <img src="./assets/dual-light.gif" alt="Dual-theme light mode demo" style="height:auto;" />
+          <div class="g-body">
+            <h3>Light Mode · <code>prefers-color-scheme: light</code></h3>
+            <p>Rendered on <code>mineral</code> backdrop · 0.99 MB auto-tuned GIF.</p>
+          </div>
+        </article>
+        <article class="g-card" id="dual-card-dark">
+          <img src="./assets/dual-dark.gif" alt="Dual-theme dark mode demo" style="height:auto;" />
+          <div class="g-body">
+            <h3>Dark Mode · <code>prefers-color-scheme: dark</code></h3>
+            <p>Rendered on <code>slate</code> backdrop · 0.58 MB auto-tuned GIF.</p>
+          </div>
+        </article>
       </div>
     </section>
 
@@ -439,7 +482,7 @@
                 <div class="stage-viewport">
                   <div class="stage-camera" id="stage-camera">
                     <div class="mock-head">
-                      <div class="mock-title">Release v0.3.0</div>
+                      <div class="mock-title">Release v0.3.1</div>
                       <button class="mock-btn" type="button">⌘ K</button>
                     </div>
                     <div class="mock-rows">
@@ -477,7 +520,7 @@
 
     <section id="showcase">
       <div class="sec-head">
-        <h2>Recorded with readme-film v0.3.0</h2>
+        <h2>Recorded with readme-film v0.3.1</h2>
         <p>Every asset below was rendered directly from a local HTML app or shell command with zero manual video editing.</p>
       </div>
       <div class="gallery">
@@ -671,7 +714,29 @@
     document.querySelectorAll("#frame-pills .chip").forEach((b) => b.addEventListener("click", () => {
       state.frame = b.dataset.frame;
       document.querySelectorAll("#frame-pills .chip").forEach((x) => x.classList.toggle("active", x === b));
-      render();
+  
+    document.querySelectorAll("#dual-view-pills .chip").forEach((b) => b.addEventListener("click", () => {
+      const v = b.dataset.dview;
+      document.querySelectorAll("#dual-view-pills .chip").forEach((x) => x.classList.toggle("active", x === b));
+      const grid = document.getElementById("dual-grid");
+      const lc = document.getElementById("dual-card-light");
+      const dc = document.getElementById("dual-card-dark");
+      if (v === "split") {
+        grid.style.gridTemplateColumns = "1fr 1fr";
+        lc.style.display = "flex";
+        dc.style.display = "flex";
+      } else if (v === "light") {
+        grid.style.gridTemplateColumns = "1fr";
+        lc.style.display = "flex";
+        dc.style.display = "none";
+      } else {
+        grid.style.gridTemplateColumns = "1fr";
+        lc.style.display = "none";
+        dc.style.display = "flex";
+      }
+    }));
+
+    render();
     }));
     document.querySelectorAll("#theme-pills .chip").forEach((b) => b.addEventListener("click", () => {
       state.theme = b.dataset.theme;

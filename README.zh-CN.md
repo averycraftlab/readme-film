@@ -5,7 +5,7 @@
 **一行命令或一个 GitHub Action，自动录制 Screen Studio 级 README 演示视频——永不过时。**
 
 [![CI](https://github.com/averycraftlab/readme-film/actions/workflows/ci.yml/badge.svg)](https://github.com/averycraftlab/readme-film/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/averycraftlab/readme-film?color=0ea5e9)](https://github.com/averycraftlab/readme-film/releases/tag/v0.3.0)
+[![Release](https://img.shields.io/github/v/release/averycraftlab/readme-film?color=0ea5e9)](https://github.com/averycraftlab/readme-film/releases/tag/v0.3.1)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![在线工作室](https://img.shields.io/badge/playground-live-10b981)](https://averycraftlab.github.io/readme-film/)
 
@@ -22,6 +22,12 @@
 每个开源项目 README 都需要一段精致的 15 秒演示，但手动录屏两周后就会过时。
 
 **`readme-film`** 把任意 Web 应用、本地 HTML 或终端 CLI 一键渲染为工作室级演示：**Screen Studio 风格自动缩放（Auto-Zoom）**、**羽化聚焦聚光灯（Spotlight）**、**弹簧曲线光标与涟漪**、**毛玻璃快捷键 HUD**、**浅色/深色双主题 `<picture>` 自动录制**，以及可嵌入 CI 的 **GitHub Action**。
+
+---
+
+## 效果对比：原始录屏 vs. readme-film
+
+![原始录屏 vs. readme-film 一行命令效果对比](./docs/assets/before-after.png)
 
 ---
 
@@ -51,6 +57,14 @@ npx -y github:averycraftlab/readme-film https://your-app.com --auto-zoom --spotl
 支持导出 `gif-path`、`mp4-path`、`webm-path`、`size-kb`、`embed-markdown` 五个标准 Action Outputs。
 
 ### 3. 双主题 `<picture>` 自动录制
+
+> **下方即为实时效果**（由 `--dual-theme` 自动生成）——切换 GitHub 浅色/深色外观即可看到动图自动适配：
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/dual-dark.gif" />
+  <source media="(prefers-color-scheme: light)" srcset="./docs/assets/dual-light.gif" />
+  <img alt="Pulse API — 双主题自适应演示" src="./docs/assets/dual-light.gif" />
+</picture>
 
 一次运行分别在浅色和深色 `prefers-color-scheme` 下录制，自动生成 GitHub 原生深浅色自适应 `<picture>` 代码：
 

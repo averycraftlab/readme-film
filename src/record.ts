@@ -66,6 +66,18 @@ interface Visual {
   camera: CameraState;
 }
 
+export function scorePosterFrame(input: {
+  scale: number;
+  captionOpacity: number;
+  posterBoost: number;
+  frameIndex: number;
+}): number {
+  const unzoomedBonus = input.scale <= 1.02 ? 0.85 : -0.6 * (input.scale - 1);
+  const captionScore = input.captionOpacity * 0.45;
+  const progress = Math.min(0.45, input.frameIndex / 240);
+  return unzoomedBonus + captionScore + input.posterBoost * 0.5 + progress;
+}
+
 class FrameWriter {
   frames: string[] = [];
   posterSource: string | undefined;
@@ -105,9 +117,12 @@ class FrameWriter {
     const file = path.join(this.dir, `frame-${String(index).padStart(4, "0")}.png`);
     await writeFile(file, lo);
     this.frames.push(file);
-    const captionScore = visual.caption?.opacity ?? 0;
-    const progress = this.frames.length / 240;
-    const score = captionScore + posterBoost + progress + (visual.camera.scale > 1.05 ? 0.18 : 0);
+    const score = scorePosterFrame({
+      scale: visual.camera.scale,
+      captionOpacity: visual.caption?.opacity ?? 0,
+      posterBoost,
+      frameIndex: this.frames.length,
+    });
     if (score >= this.posterScore) {
       this.posterScore = score;
       const posterHi = path.join(this.dir, "poster-source.png");

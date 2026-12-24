@@ -1,4 +1,4 @@
-export { record } from "./record.js";
+export { record, scorePosterFrame } from "./record.js";
 export { parseArgv, main } from "./cli.js";
 export { initStoryboard, starterYaml } from "./init.js";
 export { runDoctor, formatDoctorReport } from "./doctor.js";

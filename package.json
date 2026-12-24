@@ -1,6 +1,6 @@
 {
   "name": "readme-film",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Screen Studio-grade README demos from one command or GitHub Action — auto-zoom, spotlight, dual-theme, GIF/MP4/WebM.",
   "type": "module",
   "license": "MIT",

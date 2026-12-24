@@ -13,6 +13,7 @@ import {
   parseFormats,
   parseStoryboardText,
   record,
+  scorePosterFrame,
 } from "../src/index.js";
 import { solidContent } from "../src/render/compositor.js";
 
@@ -166,6 +167,30 @@ steps:
     });
     expect(mp4Only).toContain("<video ");
     expect(mp4Only).toContain('poster="./docs/assets/poster.png"');
+  });
+
+  it("prefers unzoomed full-composition hero frames over mid-zoom cropped frames for static posters", () => {
+    const zoomedMidFrame = scorePosterFrame({
+      scale: 1.42,
+      captionOpacity: 1,
+      posterBoost: 0.25,
+      frameIndex: 130,
+    });
+    const unzoomedHeroFrame = scorePosterFrame({
+      scale: 1.0,
+      captionOpacity: 1,
+      posterBoost: 0,
+      frameIndex: 170,
+    });
+    const earlyUnzoomedFrame = scorePosterFrame({
+      scale: 1.0,
+      captionOpacity: 1,
+      posterBoost: 0,
+      frameIndex: 20,
+    });
+    expect(unzoomedHeroFrame).toBeGreaterThan(zoomedMidFrame);
+    expect(earlyUnzoomedFrame).toBeGreaterThan(zoomedMidFrame);
+    expect(unzoomedHeroFrame).toBeGreaterThan(earlyUnzoomedFrame);
   });
 
   it("renders focus spotlight overlay during zoomed frames without errors", async () => {
